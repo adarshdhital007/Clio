@@ -87,7 +87,7 @@ class PlayCountsClient {
 
     try {
       const response = await this.client.post<PlayCountResponse>('/increment', payload, {
-        timeout: 10000, // Longer timeout since we now wait for blob sync
+        timeout: 5000,
       });
 
       if (response.data.ok) {

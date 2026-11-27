@@ -29,7 +29,12 @@ export function playCountsHealthResponse() {
 
 /**
  * @param {unknown} body
- * @returns {Promise<{ status: number, headers?: Record<string, string>, body: string }}>}
+ * @returns {Promise<{
+ *   status: number,
+ *   headers?: Record<string, string>,
+ *   body: string,
+ *   afterResponse?: Promise<void>,
+ * }>}
  */
 export async function playCountsIncrementResponse(body) {
   if (process.env.VERCEL && !isVercelBlobEnabled()) {
@@ -46,13 +51,18 @@ export async function playCountsIncrementResponse(body) {
   try {
     await hydrateStoreFromBlob(dataDir);
     const result = incrementPlayCount(dataDir, payload);
+
+    /** Blob upload is slow (~2s). Run after the HTTP response so the client is not blocked. */
+    let afterResponse;
     if (isVercelBlobEnabled()) {
-      await flushVercelBlobSync(dataDir, { force: true });
+      afterResponse = flushVercelBlobSync(dataDir, { force: true }).then(() => undefined);
     }
+
     return {
       status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
       body: JSON.stringify({ ok: true, ...result }),
+      afterResponse,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
