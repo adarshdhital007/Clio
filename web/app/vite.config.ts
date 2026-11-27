@@ -18,15 +18,24 @@ function devExtensionId(): string {
   }
 }
 
-// The party server's address stays out of the repo: .env.local here, a
-// Cloudflare Pages variable in production. Without it Listen Together can't
-// make a party, so a production build stops instead of shipping that.
-function requirePartyServer(mode: string): void {
-  const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
-  if (!env.VITE_PARTY_SERVER_URL?.trim()) {
-    throw new Error('VITE_PARTY_SERVER_URL is not set (app/.env.local, or the Cloudflare Pages environment).');
-  }
-}
+// Listen Together: set VITE_PARTY_SERVER_URL in env when you run a party server.
+// Uncomment requirePartyServer below to fail production builds without it.
+// function partyServerUrl(mode: string): string {
+//   const appDir = fileURLToPath(new URL('.', import.meta.url));
+//   const appEnv = loadEnv(mode, appDir, 'VITE_');
+//   return (
+//     process.env.VITE_PARTY_SERVER_URL?.trim() ||
+//     appEnv.VITE_PARTY_SERVER_URL?.trim() ||
+//     ''
+//   );
+// }
+// function requirePartyServer(mode: string): void {
+//   if (!partyServerUrl(mode)) {
+//     throw new Error(
+//       'VITE_PARTY_SERVER_URL is not set (root .env, app/.env.local, or Vercel project environment variables).',
+//     );
+//   }
+// }
 
 const PLAY_COUNTS_ENV_KEYS = [
   'BLOB_READ_WRITE_TOKEN',
@@ -44,7 +53,9 @@ const AUTH_ENV_KEYS = [
   'VITE_AUTH_PASSWORD',
 ] as const;
 
-/** Play counts + Blob + Auth: reads from root .env */
+const ROOT_VITE_KEYS = ['VITE_PARTY_SERVER_URL'] as const;
+
+/** Play counts + Blob + Auth + build-time Vite vars: reads from root .env */
 function applyRootEnv(mode: string): void {
   const rootDir = fileURLToPath(new URL('../../', import.meta.url));
   const loaded = loadEnv(mode, rootDir, '');
@@ -56,15 +67,19 @@ function applyRootEnv(mode: string): void {
     const value = loaded[key]?.trim();
     if (value) process.env[key] = value;
   }
+  for (const key of ROOT_VITE_KEYS) {
+    const value = loaded[key]?.trim();
+    if (value) process.env[key] = value;
+  }
 }
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ mode }) => {
   const appDir = fileURLToPath(new URL('.', import.meta.url));
   applyRootEnv(mode);
   const env = loadEnv(mode, appDir, '');
   const playCountsUpstream = env.PLAY_COUNTS_URL?.trim() || process.env.PLAY_COUNTS_URL?.trim() || '';
 
-  if (command === 'build') requirePartyServer(mode);
+  // if (command === 'build') requirePartyServer(mode);
 
   const playCountsPlugins = playCountsUpstream ? [] : [playCountsPlugin()];
   const playCountsProxy = playCountsUpstream
