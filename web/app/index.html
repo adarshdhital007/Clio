@@ -3,9 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // The extension trusts https://clio.in only (web/extension/site.config.ts),
-      // so www goes there before anything loads, keeping its path and query.
-      if (location.hostname === 'www.clio.in') location.replace('https://clio.in' + location.pathname + location.search + location.hash);
+      // Canonical host: strip leading www (must stay in sync with web/extension/site.config.ts).
+      if (location.hostname.startsWith('www.') && location.hostname.slice(4).includes('.')) {
+        location.replace(location.protocol + '//' + location.hostname.slice(4) + location.pathname + location.search + location.hash);
+      }
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />

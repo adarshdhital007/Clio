@@ -44,7 +44,7 @@ export function AppShell() {
   const fullScreen = useUi((s) => s.fullScreen);
 
   let banner = null;
-  if (mobile) {
+  if (mobile && config.androidAppUrl) {
     banner = (
       <Banner
         title="Clio is better in the app."

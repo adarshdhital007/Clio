@@ -1,29 +1,37 @@
-/** The web player's production origin. */
-export const PRODUCTION_ORIGIN = 'https://clio.in';
-
-/** The same site at its Cloudflare Pages address (the production branch's deploy). */
-const PAGES_ORIGIN = 'https://clio-8bw.pages.dev';
+/** Primary web app origin (popup link, homepage_url). */
+export const PRODUCTION_ORIGIN = 'https://time.adarshdhital.me';
 
 /** The Vite dev server (web/app/vite.config.ts pins the port). */
 const DEV_ORIGIN = 'http://localhost:5173';
+
+function parseOriginList(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
 
 /**
  * The web app origins this extension serves. Every message is checked against
  * this list, and it becomes externally_connectable (Chromium), the relay's
  * content-script matches (Firefox) and the DNR rules' initiatorDomains.
  *
- * clio.in and its pages.dev address always, and the dev server too except in a store build
- * (CLIO_STORE_BUILD=1), so a published extension never answers a page on
- * localhost. CLIO_SITE_ORIGINS (comma-separated) replaces the list. The
- * first origin is the one the popup and homepage_url link to.
+ * Production origin always, plus localhost except in a store build
+ * (CLIO_STORE_BUILD=1). CLIO_SITE_ORIGINS (comma-separated) replaces the whole
+ * list. CLIO_EXTRA_SITE_ORIGINS adds more without replacing defaults.
  */
-export const SITE_ORIGINS: string[] = (
-  process.env.CLIO_SITE_ORIGINS ??
-  [PRODUCTION_ORIGIN, PAGES_ORIGIN, ...(process.env.CLIO_STORE_BUILD === '1' ? [] : [DEV_ORIGIN])].join(',')
-)
-  .split(',')
-  .map((o) => o.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+export const SITE_ORIGINS: string[] = (() => {
+  if (process.env.CLIO_SITE_ORIGINS) {
+    return parseOriginList(process.env.CLIO_SITE_ORIGINS);
+  }
+  const extras = parseOriginList(process.env.CLIO_EXTRA_SITE_ORIGINS ?? '');
+  const base = [
+    PRODUCTION_ORIGIN,
+    ...(process.env.CLIO_STORE_BUILD === '1' ? [] : [DEV_ORIGIN]),
+    ...extras,
+  ];
+  return [...new Set(base)];
+})();
 
 /**
  * Match patterns can't carry a port, so `http://localhost:5173` becomes
