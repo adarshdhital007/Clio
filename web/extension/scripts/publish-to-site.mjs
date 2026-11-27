@@ -19,7 +19,9 @@ const output = fileURLToPath(new URL('../.output/', import.meta.url));
 const target = fileURLToPath(new URL('../../app/public/downloads/', import.meta.url));
 mkdirSync(target, { recursive: true });
 // Each version's zips are named for it; the previous ones go.
-for (const name of readdirSync(target)) if (/^clio-extension-.*\.zip$/.test(name)) rmSync(join(target, name));
+for (const name of readdirSync(target)) {
+  if (/^clio-extension-.*\.zip$/.test(name)) rmSync(join(target, name));
+}
 
 function filesUnder(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -47,9 +49,12 @@ for (const [browser, folder] of Object.entries(builds)) {
     entries[`${parent}/${relative(root, file).split(sep).join('/')}`] = readFileSync(file);
   }
   const name = `${parent}.zip`;
-  writeFileSync(join(target, name), zipSync(entries, { level: 9 }));
+  const bytes = zipSync(entries, { level: 9 });
+  writeFileSync(join(target, name), bytes);
+  const stableName = `clio-extension-${browser}.zip`;
+  writeFileSync(join(target, stableName), bytes);
   files[browser] = name;
-  console.log(`${folder} -> app/public/downloads/${name} (${parent}/, v${version})`);
+  console.log(`${folder} -> app/public/downloads/${name} + ${stableName} (${parent}/, v${version})`);
 }
 
 writeFileSync(
