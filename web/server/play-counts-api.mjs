@@ -46,30 +46,32 @@ export async function playCountsIncrementResponse(body) {
   }
 
   const payload = body && typeof body === 'object' ? body : {};
-  const dataDir = playCountsDataDir();
-
-  try {
-    await hydrateStoreFromBlob(dataDir);
-    const result = incrementPlayCount(dataDir, payload);
-
-    /** Blob upload is slow (~2s). Run after the HTTP response so the client is not blocked. */
-    let afterResponse;
-    if (isVercelBlobEnabled()) {
-      afterResponse = flushVercelBlobSync(dataDir, { force: true }).then(() => undefined);
-    }
-
-    return {
-      status: 200,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({ ok: true, ...result }),
-      afterResponse,
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+  if (!String(payload.trackId || '').trim()) {
     return {
       status: 400,
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({ ok: false, error: message }),
+      body: JSON.stringify({ ok: false, error: 'trackId is required' }),
     };
   }
+
+  const dataDir = playCountsDataDir();
+
+  const afterResponse = (async () => {
+    try {
+      await hydrateStoreFromBlob(dataDir);
+      incrementPlayCount(dataDir, payload);
+      if (isVercelBlobEnabled()) {
+        await flushVercelBlobSync(dataDir, { force: true });
+      }
+    } catch (error) {
+      console.error('[play-counts] background increment failed:', error);
+    }
+  })();
+
+  return {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ ok: true }),
+    afterResponse,
+  };
 }

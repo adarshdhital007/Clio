@@ -30,7 +30,9 @@ declare const __DISCORD_PRESENCE__: boolean;
 export const APPLICATION_ID = '1543679166967193620';
 const GATEWAY = 'wss://gateway.discord.gg/?v=9&encoding=json';
 const API = 'https://discord.com/api/v9';
-const PROJECT_URL = 'https://time.adarshdhital.me';
+declare const __SITE_ORIGINS__: string[];
+
+const PROJECT_URL = __SITE_ORIGINS__[0] ?? '';
 const DEFAULT_BUTTON_1 = 'Listen on YouTube Music';
 const DEFAULT_BUTTON_2 = 'Visit Clio';
 const APP_NAME = 'Clio';

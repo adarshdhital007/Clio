@@ -1,11 +1,18 @@
+import { config } from '@/config';
+
 /**
  * Party invites: `https://<site>/invite/<CODE>`, optionally `?server=<custom
  * server>`, and `clio://party/<CODE>`. On the web the first is a route of this
  * app (`/invite/:code`).
  */
 
-export const INVITE_ORIGIN = 'https://time.adarshdhital.me';
 export const CODE_LENGTH = 6;
+
+/** Where share links point when no custom Listen Together server is set. */
+export function defaultInviteOrigin(): string {
+  if (typeof location !== 'undefined' && location.origin) return location.origin;
+  return config.siteOrigin;
+}
 
 /** Letters and digits only, upper case; null unless it's six of them. */
 export function cleanCode(raw: string): string | null {
@@ -44,6 +51,7 @@ export function parseInvite(value: string): { code: string; serverUrl: string | 
 /** The link to share (JamInviteLink.url): a custom server's own invite page, else the public site's. */
 export function inviteUrl(code: string, customServer: string | null): string {
   const base = customServer?.trim().replace(/\/+$/, '');
-  const origin = base && base.toLowerCase() !== INVITE_ORIGIN ? base : INVITE_ORIGIN;
+  const fallback = defaultInviteOrigin();
+  const origin = base && base.toLowerCase() !== fallback.toLowerCase() ? base : fallback;
   return `${origin}/invite/${code.toUpperCase()}`;
 }

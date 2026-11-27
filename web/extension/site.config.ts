@@ -1,8 +1,36 @@
-/** Primary web app origin (popup link, homepage_url). */
-export const PRODUCTION_ORIGIN = 'https://time.adarshdhital.me';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** The Vite dev server (web/app/vite.config.ts pins the port). */
 const DEV_ORIGIN = 'http://localhost:5173';
+
+/** Root `.env` (same as web/app vite.config) when wxt runs without a shell env. */
+function loadRootSiteOriginFromDotenv() {
+  const root = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
+  const envPath = path.join(root, '.env');
+  if (!existsSync(envPath)) return;
+  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    if (key !== 'VITE_SITE_ORIGIN' && key !== 'CLIO_SITE_ORIGIN') continue;
+    if (!process.env[key]) process.env[key] = trimmed.slice(eq + 1).trim();
+  }
+}
+loadRootSiteOriginFromDotenv();
+
+function trimOrigin(value: string | undefined): string {
+  return value?.trim().replace(/\/+$/, '') ?? '';
+}
+
+/** Primary web app origin (popup link, homepage_url) from env, else local dev. */
+export const PRODUCTION_ORIGIN =
+  trimOrigin(process.env.CLIO_SITE_ORIGIN) ||
+  trimOrigin(process.env.VITE_SITE_ORIGIN) ||
+  DEV_ORIGIN;
 
 function parseOriginList(raw: string): string[] {
   return raw

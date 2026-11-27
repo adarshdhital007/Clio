@@ -33,7 +33,7 @@ export async function hydrateStoreFromBlob(dataDir) {
   if (!token) return { hydrated: false, reason: 'no_token' };
 
   const { jsonPath, txtPath, dir } = getStorePaths(dataDir);
-  if (!process.env.VERCEL && fs.existsSync(jsonPath)) return { hydrated: true, reason: 'local' };
+  if (fs.existsSync(jsonPath)) return { hydrated: true, reason: 'local' };
 
   try {
     const meta = await head(LISTENING_HISTORY_BLOB, { token });

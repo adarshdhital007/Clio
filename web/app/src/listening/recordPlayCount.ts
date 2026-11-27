@@ -5,6 +5,7 @@ import { PlayCountsClient } from './playCountsClient';
 // Always use local Vite plugin API (no external Docker service)
 const apiBase = '/api/play-counts';
 const client = new PlayCountsClient(apiBase);
+void client.probe();
 
 function artistLine(track: Track): string {
   const names = track.artists.map((a) => a.name).filter(Boolean);

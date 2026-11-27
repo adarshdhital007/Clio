@@ -52,7 +52,7 @@ const AUTH_ENV_KEYS = [
   'VITE_AUTH_PASSWORD',
 ] as const;
 
-const ROOT_VITE_KEYS = ['VITE_PARTY_SERVER_URL'] as const;
+const ROOT_VITE_KEYS = ['VITE_PARTY_SERVER_URL', 'VITE_SITE_ORIGIN'] as const;
 
 /** Play counts + Blob + Auth + build-time Vite vars: reads from root .env */
 function applyRootEnv(mode: string): void {
