@@ -130,13 +130,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
   };
 
   if (isChecking) {
-    return (
-      <div data-clio-auth>
-        <div className="auth-card">
-          <p className="auth-loading">Checking sign-in…</p>
-        </div>
-      </div>
-    );
+    return <div data-clio-auth className="auth-blank" aria-hidden="true" />;
   }
 
   if (!isAuthenticated) {

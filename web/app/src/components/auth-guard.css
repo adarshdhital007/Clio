@@ -90,9 +90,6 @@
   cursor: default;
 }
 
-[data-clio-auth] .auth-loading {
-  margin: 0;
-  font-size: 14px;
-  text-align: center;
-  color: #9aa0a6;
+[data-clio-auth].auth-blank {
+  display: block;
 }
