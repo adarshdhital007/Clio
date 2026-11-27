@@ -1,8 +1,8 @@
-import { put } from '@vercel/blob';
+import { BlobNotFoundError, head, put } from '@vercel/blob';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { loadStore, getStorePaths } from './play-counts-store.mjs';
+import { loadStore, getStorePaths, renderTextFile } from './play-counts-store.mjs';
 
 const PUBLIC_URL_FILENAME = 'vercel-blob-url.txt';
 
@@ -19,6 +19,40 @@ const LISTENING_HISTORY_BLOB = 'listening-history.json';
 
 export function isVercelBlobEnabled() {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+}
+
+/**
+ * Pulls listening-history.json from Blob into [dataDir] before increment on
+ * serverless (ephemeral disk). No-op when the token is missing or the blob does
+ * not exist yet.
+ *
+ * @param {string} dataDir
+ */
+export async function hydrateStoreFromBlob(dataDir) {
+  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (!token) return { hydrated: false, reason: 'no_token' };
+
+  const { jsonPath, txtPath, dir } = getStorePaths(dataDir);
+  if (!process.env.VERCEL && fs.existsSync(jsonPath)) return { hydrated: true, reason: 'local' };
+
+  try {
+    const meta = await head(LISTENING_HISTORY_BLOB, { token });
+    const res = await fetch(meta.downloadUrl);
+    if (!res.ok) throw new Error(`blob download ${res.status}`);
+    const text = await res.text();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(jsonPath, text, 'utf8');
+    try {
+      const store = JSON.parse(text);
+      fs.writeFileSync(txtPath, renderTextFile(store), 'utf8');
+    } catch {
+      /* txt is optional */
+    }
+    return { hydrated: true, reason: 'blob' };
+  } catch (error) {
+    if (error instanceof BlobNotFoundError) return { hydrated: false, reason: 'missing' };
+    throw error;
+  }
 }
 
 function writePublicUrl(dataDir, url) {
