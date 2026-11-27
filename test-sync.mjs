@@ -20,7 +20,7 @@ envContent.split('\n').forEach(line => {
 
 console.log('=== Environment Check ===');
 console.log('BLOB_READ_WRITE_TOKEN:', process.env.BLOB_READ_WRITE_TOKEN ? 'LOADED ✓' : 'MISSING ✗');
-console.log('VERCEL_BLOB_PATHNAME:', process.env.VERCEL_BLOB_PATHNAME || 'listening-history.json (default)');
+console.log('Blob object path: listening-history.json (fixed)');
 console.log('');
 
 if (!process.env.BLOB_READ_WRITE_TOKEN) {

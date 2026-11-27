@@ -15,9 +15,7 @@ function hashBody(body) {
   return crypto.createHash('sha256').update(body).digest('hex');
 }
 
-function getPathname() {
-  return process.env.VERCEL_BLOB_PATHNAME?.trim() || 'listening-history.json';
-}
+const LISTENING_HISTORY_BLOB = 'listening-history.json';
 
 export function isVercelBlobEnabled() {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
@@ -51,7 +49,7 @@ export async function syncPlayCountsToVercelBlob(dataDir, { force = false } = {}
     return { skipped: true, reason: 'unchanged' };
   }
 
-  const blob = await put(getPathname(), body, {
+  const blob = await put(LISTENING_HISTORY_BLOB, body, {
     access: 'public',
     token,
     addRandomSuffix: false,

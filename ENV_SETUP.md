@@ -13,7 +13,6 @@ VITE_AUTH_PASSWORD=your_secure_password_here
 ### Vercel Blob Storage
 ```bash
 BLOB_READ_WRITE_TOKEN=your_token
-VERCEL_BLOB_PATHNAME=listening-history.json
 VERCEL_BLOB_PUBLIC_URL=
 ```
 
