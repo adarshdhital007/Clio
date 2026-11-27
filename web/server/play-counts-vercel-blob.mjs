@@ -1,0 +1,135 @@
+import { put } from '@vercel/blob';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { loadStore, getStorePaths } from './play-counts-store.mjs';
+
+const PUBLIC_URL_FILENAME = 'vercel-blob-url.txt';
+
+let syncInFlight = false;
+let pendingSync = false;
+let lastUploadedHash = '';
+let currentSyncPromise = null;
+
+function hashBody(body) {
+  return crypto.createHash('sha256').update(body).digest('hex');
+}
+
+function getPathname() {
+  return process.env.VERCEL_BLOB_PATHNAME?.trim() || 'listening-history.json';
+}
+
+export function isVercelBlobEnabled() {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+}
+
+function writePublicUrl(dataDir, url) {
+  const urlPath = path.join(path.resolve(dataDir), PUBLIC_URL_FILENAME);
+  fs.writeFileSync(urlPath, `${url}\n`, 'utf8');
+}
+
+/**
+ * @param {string} dataDir
+ * @param {{ force?: boolean }} [options]
+ */
+export async function syncPlayCountsToVercelBlob(dataDir, { force = false } = {}) {
+  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (!token) return;
+
+  const { jsonPath } = getStorePaths(dataDir);
+  const store = loadStore(jsonPath);
+  const entryCount = Object.keys(store.entries || {}).length;
+  if (entryCount === 0) {
+    console.warn('[Vercel Blob] Skip sync: listening-history has no entries (won’t overwrite remote with empty JSON)');
+    return { skipped: true, reason: 'empty' };
+  }
+
+  const body = JSON.stringify(store);
+  const bodyHash = hashBody(body);
+
+  if (!force && bodyHash === lastUploadedHash) {
+    return { skipped: true, reason: 'unchanged' };
+  }
+
+  const blob = await put(getPathname(), body, {
+    access: 'public',
+    token,
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: 'application/json; charset=utf-8',
+  });
+
+  lastUploadedHash = bodyHash;
+  writePublicUrl(dataDir, blob.url);
+
+  return { url: blob.url };
+}
+
+export function scheduleVercelBlobSync(dataDir) {
+  if (!isVercelBlobEnabled()) return;
+  pendingSync = true;
+  void flushVercelBlobSync(dataDir);
+}
+
+/**
+ * @param {string} dataDir
+ * @param {{ force?: boolean }} [options]
+ */
+export async function flushVercelBlobSync(dataDir, { force = false } = {}) {
+  // If sync in flight, wait for it to complete before proceeding
+  if (syncInFlight && currentSyncPromise) {
+    await currentSyncPromise;
+    // After waiting, check if we still need to sync
+    if (!force && !pendingSync) return;
+  }
+  
+  if (!force && !pendingSync) return;
+
+  pendingSync = false;
+  syncInFlight = true;
+  
+  currentSyncPromise = (async () => {
+    try {
+      const result = await syncPlayCountsToVercelBlob(dataDir, { force });
+      if (result?.skipped) {
+        if (force && result.reason === 'unchanged') {
+          console.log('[Vercel Blob] Skipped sync (file unchanged)');
+        }
+        return;
+      }
+      if (result?.url) {
+        console.log(`[Vercel Blob] Synced listening-history.json → ${result.url}`);
+      }
+    } catch (error) {
+      const message = error.message || String(error);
+      console.warn('[Vercel Blob] Sync failed:', message);
+      pendingSync = true;
+    } finally {
+      syncInFlight = false;
+      currentSyncPromise = null;
+      if (pendingSync) {
+        void flushVercelBlobSync(dataDir);
+      }
+    }
+  })();
+  
+  await currentSyncPromise;
+}
+
+/**
+ * @param {string} [dataDir]
+ */
+export function getVercelBlobPublicUrl(dataDir = process.env.PLAY_COUNTS_DIR || '/data') {
+  const fromEnv = process.env.VERCEL_BLOB_PUBLIC_URL?.trim();
+  if (fromEnv) return fromEnv;
+
+  const urlPath = path.join(path.resolve(dataDir), PUBLIC_URL_FILENAME);
+  try {
+    if (fs.existsSync(urlPath)) {
+      return fs.readFileSync(urlPath, 'utf8').trim();
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}

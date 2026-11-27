@@ -1,0 +1,116 @@
+import fs from 'fs';
+import path from 'path';
+
+const JSON_FILENAME = 'listening-history.json';
+const TXT_FILENAME = 'listening-history.txt';
+
+function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+export function getStorePaths(dataDir) {
+  const dir = path.resolve(dataDir);
+  return {
+    dir,
+    jsonPath: path.join(dir, JSON_FILENAME),
+    txtPath: path.join(dir, TXT_FILENAME),
+  };
+}
+
+function emptyStore() {
+  return { version: 1, entries: {} };
+}
+
+export function loadStore(jsonPath) {
+  try {
+    if (!fs.existsSync(jsonPath)) {
+      return emptyStore();
+    }
+    const raw = fs.readFileSync(jsonPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.entries) {
+      return emptyStore();
+    }
+    return parsed;
+  } catch {
+    return emptyStore();
+  }
+}
+
+function formatDisplayLine(title, artists, plays) {
+  const safeTitle = String(title || 'Unknown Title').trim();
+  const safeArtists = String(artists || 'Unknown Artist').trim();
+  const count = Number.isFinite(plays) ? plays : 0;
+  const playLabel = count === 1 ? 'play' : 'plays';
+  return `${safeTitle} (${safeArtists}) - ${count} ${playLabel}`;
+}
+
+export function renderTextFile(store) {
+  const lines = Object.values(store.entries || {}).map((entry) =>
+    formatDisplayLine(entry.title, entry.artists, entry.plays),
+  );
+
+  return lines.length ? `${lines.join('\n\n')}\n` : '';
+}
+
+function writeStoreFiles(store, jsonPath, txtPath) {
+  ensureDir(path.dirname(jsonPath));
+  fs.writeFileSync(jsonPath, JSON.stringify(store, null, 2));
+  fs.writeFileSync(txtPath, renderTextFile(store), 'utf8');
+}
+
+/**
+ * @param {string} dataDir
+ * @param {{ trackId: string, title: string, artists: string, imageUrl?: string }} payload
+ */
+export function incrementPlayCount(dataDir, payload) {
+  const { jsonPath, txtPath } = getStorePaths(dataDir);
+  const trackId = String(payload.trackId || '').trim();
+  const title = String(payload.title || 'Unknown Title').trim();
+  const artists = String(payload.artists || 'Unknown Artist').trim();
+  const imageUrl =
+    typeof payload.imageUrl === 'string' && payload.imageUrl.trim() ? payload.imageUrl.trim() : null;
+
+  if (!trackId) {
+    throw new Error('trackId is required');
+  }
+
+  const store = loadStore(jsonPath);
+  const key = trackId;
+  const existing = store.entries[key];
+
+  // Prefer incoming artwork so migrated/old URLs get replaced on next play.
+  const resolvedImageUrl =
+    imageUrl || (typeof existing?.imageUrl === 'string' ? existing.imageUrl : null);
+
+  const nextPlays = (existing?.plays || 0) + 1;
+  store.entries[key] = {
+    trackId,
+    title: existing?.title || title,
+    artists: existing?.artists || artists,
+    plays: nextPlays,
+    lastPlayed: Date.now(),
+    ...(resolvedImageUrl ? { imageUrl: resolvedImageUrl } : {}),
+  };
+
+  writeStoreFiles(store, jsonPath, txtPath);
+
+  return {
+    plays: nextPlays,
+    line: formatDisplayLine(store.entries[key].title, store.entries[key].artists, nextPlays),
+  };
+}
+
+export function readTextExport(dataDir) {
+  const { txtPath } = getStorePaths(dataDir);
+  if (!fs.existsSync(txtPath)) {
+    return '';
+  }
+  return fs.readFileSync(txtPath, 'utf8');
+}
+
+export function readJsonExport(dataDir) {
+  const { jsonPath } = getStorePaths(dataDir);
+  const store = loadStore(jsonPath);
+  return JSON.stringify(store, null, 2);
+}
