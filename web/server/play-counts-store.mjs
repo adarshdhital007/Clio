@@ -21,6 +21,20 @@ function emptyStore() {
   return { version: 1, entries: {} };
 }
 
+/** Oldest lastPlayed first so JSON order stays stable across writes. */
+export function sortStoreEntries(store) {
+  const entries = store?.entries && typeof store.entries === 'object' ? store.entries : {};
+  const sorted = Object.entries(entries).sort((a, b) => {
+    const da = (a[1]?.lastPlayed || 0) - (b[1]?.lastPlayed || 0);
+    if (da !== 0) return da;
+    return String(a[0]).localeCompare(String(b[0]));
+  });
+  return {
+    version: typeof store?.version === 'number' ? store.version : 1,
+    entries: Object.fromEntries(sorted),
+  };
+}
+
 export function loadStore(jsonPath) {
   try {
     if (!fs.existsSync(jsonPath)) {
@@ -46,7 +60,8 @@ function formatDisplayLine(title, artists, plays) {
 }
 
 export function renderTextFile(store) {
-  const lines = Object.values(store.entries || {}).map((entry) =>
+  const sorted = sortStoreEntries(store);
+  const lines = Object.values(sorted.entries).map((entry) =>
     formatDisplayLine(entry.title, entry.artists, entry.plays),
   );
 
@@ -54,9 +69,10 @@ export function renderTextFile(store) {
 }
 
 function writeStoreFiles(store, jsonPath, txtPath) {
+  const sorted = sortStoreEntries(store);
   ensureDir(path.dirname(jsonPath));
-  fs.writeFileSync(jsonPath, JSON.stringify(store, null, 2));
-  fs.writeFileSync(txtPath, renderTextFile(store), 'utf8');
+  fs.writeFileSync(jsonPath, JSON.stringify(sorted, null, 2));
+  fs.writeFileSync(txtPath, renderTextFile(sorted), 'utf8');
 }
 
 /**
@@ -111,6 +127,6 @@ export function readTextExport(dataDir) {
 
 export function readJsonExport(dataDir) {
   const { jsonPath } = getStorePaths(dataDir);
-  const store = loadStore(jsonPath);
+  const store = sortStoreEntries(loadStore(jsonPath));
   return JSON.stringify(store, null, 2);
 }

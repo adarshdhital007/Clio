@@ -2,7 +2,7 @@ import { BlobNotFoundError, head, put } from '@vercel/blob';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { loadStore, getStorePaths, renderTextFile } from './play-counts-store.mjs';
+import { loadStore, getStorePaths, renderTextFile, sortStoreEntries } from './play-counts-store.mjs';
 
 const PUBLIC_URL_FILENAME = 'vercel-blob-url.txt';
 
@@ -41,11 +41,12 @@ export async function hydrateStoreFromBlob(dataDir) {
     if (!res.ok) throw new Error(`blob download ${res.status}`);
     const text = await res.text();
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(jsonPath, text, 'utf8');
     try {
-      const store = JSON.parse(text);
+      const store = sortStoreEntries(JSON.parse(text));
+      fs.writeFileSync(jsonPath, JSON.stringify(store, null, 2), 'utf8');
       fs.writeFileSync(txtPath, renderTextFile(store), 'utf8');
     } catch {
+      fs.writeFileSync(jsonPath, text, 'utf8');
       /* txt is optional */
     }
     return { hydrated: true, reason: 'blob' };
@@ -69,7 +70,7 @@ export async function syncPlayCountsToVercelBlob(dataDir, { force = false } = {}
   if (!token) return;
 
   const { jsonPath } = getStorePaths(dataDir);
-  const store = loadStore(jsonPath);
+  const store = sortStoreEntries(loadStore(jsonPath));
   const entryCount = Object.keys(store.entries || {}).length;
   if (entryCount === 0) {
     console.warn('[Vercel Blob] Skip sync: listening-history has no entries (won’t overwrite remote with empty JSON)');
