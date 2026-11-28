@@ -27,7 +27,8 @@ function focusSearch(navigate: ReturnType<typeof useNavigate>) {
 /**
  * The web player's shortcuts, which Clio matches (report §8): Space
  * play/pause; ⌘/Ctrl+→ / ← next/previous; ⌘/Ctrl+↑ / ↓ volume; ⌘/Ctrl+F or
- * "/" focuses search; Esc closes the full-screen player, else the side panel.
+ * "/" focuses search; ⌘/Ctrl+\ toggles the sidebar; Esc closes the
+ * full-screen player, else the side panel.
  */
 export function useKeyboardShortcuts() {
   const navigate = useNavigate();
@@ -40,6 +41,12 @@ export function useKeyboardShortcuts() {
       if (command && (event.key === 'f' || event.key === 'F')) {
         event.preventDefault();
         return focusSearch(navigate);
+      }
+      // ⌘B is Brave's reading list, and the browser handles it before the page.
+      if (command && !event.shiftKey && event.key === '\\') {
+        if ((event.target as HTMLElement | null)?.isContentEditable) return;
+        event.preventDefault();
+        return useUi.getState().toggleSidebarCollapsed();
       }
       if (typing(event.target)) return;
 

@@ -19,6 +19,7 @@ import { LIBRARY_SECTIONS, type LibrarySection } from '@/data/music/library';
 import { useLibraryPlaylists, useSignedIn } from '@/data/music/queries';
 import { useSpotifyPlaylists } from '@/data/spotify/queries';
 import { useSpotifySignedIn } from '@/extension/useSpotifyAuth';
+import { commandShortcut, isApplePlatform } from '@/lib/platform';
 import { useUi } from '@/state/ui';
 import { AccountButton } from './AccountButton';
 
@@ -168,6 +169,7 @@ export function Sidebar() {
   const signedIn = useSignedIn();
   const spotifySignedIn = useSpotifySignedIn();
   const close = () => setDrawerOpen(false);
+  const toggleLabel = `${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} (${commandShortcut('\\')})`;
 
   return (
     <>
@@ -182,7 +184,7 @@ export function Sidebar() {
         data-collapsed={collapsed || undefined}
         aria-label="Main"
       >
-        <div className="mt-2 ml-2 flex h-18 items-center px-5 sm:group-data-collapsed/nav:justify-center sm:group-data-collapsed/nav:px-2">
+        <div className="mt-2 ml-2 flex h-18 items-center px-5 sm:group-data-collapsed/nav:ml-0 sm:group-data-collapsed/nav:justify-center sm:group-data-collapsed/nav:px-2">
           <PrefetchLink
             to="/home"
             className="inline-flex items-center gap-2 rounded-[6px]"
@@ -217,8 +219,9 @@ export function Sidebar() {
             <button
               type="button"
               className="grid size-7 flex-none place-items-center rounded-nav text-secondary hover:bg-quinary hover:text-primary max-sm:hidden"
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              aria-keyshortcuts={isApplePlatform() ? 'Meta+\\' : 'Control+\\'}
               aria-pressed={collapsed}
               onClick={toggleCollapsed}
             >
