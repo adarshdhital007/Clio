@@ -1,7 +1,6 @@
 import { Maximize2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { LogoMark } from '@/components/icons/LogoMark';
 import { ExplicitBadge } from '@/components/music/ExplicitBadge';
 import { VideoSurface } from '@/components/music/VideoSurface';
 import { albumHref, artistHref } from '@/components/music/links';
@@ -105,13 +104,7 @@ export function Lcd() {
   });
   const video = useHasVideo(nowPlaying?.videoId);
 
-  if (!nowPlaying) {
-    return (
-      <div className="grid h-full place-items-center text-tertiary">
-        <LogoMark size={26} />
-      </div>
-    );
-  }
+  if (!nowPlaying) return null;
 
   const { videoId, title, artist } = nowPlaying;
   const album = track?.album ?? null;
