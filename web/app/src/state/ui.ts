@@ -5,6 +5,7 @@ export type SidePanel = 'up-next' | 'lyrics' | null;
 const BANNER_KEY = 'clio:install-banner-dismissed';
 const SIDE_WIDTH_KEY = 'clio:side-panel-width';
 const FULL_LYRICS_WIDTH_KEY = 'clio:full-lyrics-width';
+const SIDEBAR_COLLAPSED_KEY = 'clio:sidebar-collapsed';
 
 const SIDE_WIDTH_MIN = 260;
 const SIDE_WIDTH_MAX = 560;
@@ -20,6 +21,16 @@ function clamp(n: number, min: number, max: number) {
 function loadWidth(key: string, fallback: number, min: number, max: number): number {
   const raw = Number(localStorage.getItem(key));
   return Number.isFinite(raw) ? clamp(raw, min, max) : fallback;
+}
+
+function applySidebarCollapsed(collapsed: boolean) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.toggleAttribute('data-sidebar-collapsed', collapsed);
+}
+
+function rememberSidebar(collapsed: boolean) {
+  localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+  applySidebarCollapsed(collapsed);
 }
 
 interface UiState {
@@ -39,6 +50,10 @@ interface UiState {
   /** The sidebar as a drawer, below 484px where it's otherwise hidden. */
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
+  /** Desktop icon-rail; remembered in localStorage. */
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleSidebarCollapsed: () => void;
   /** The extension install banner, dismissed for this tab only. */
   installBannerDismissed: boolean;
   dismissInstallBanner: () => void;
@@ -64,12 +79,25 @@ export const useUi = create<UiState>()((set) => ({
   setFullScreen: (fullScreen) => set({ fullScreen }),
   drawerOpen: false,
   setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
+  sidebarCollapsed: localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1',
+  setSidebarCollapsed: (sidebarCollapsed) => {
+    rememberSidebar(sidebarCollapsed);
+    set({ sidebarCollapsed });
+  },
+  toggleSidebarCollapsed: () =>
+    set((s) => {
+      const sidebarCollapsed = !s.sidebarCollapsed;
+      rememberSidebar(sidebarCollapsed);
+      return { sidebarCollapsed };
+    }),
   installBannerDismissed: sessionStorage.getItem(BANNER_KEY) === '1',
   dismissInstallBanner: () => {
     sessionStorage.setItem(BANNER_KEY, '1');
     set({ installBannerDismissed: true });
   },
 }));
+
+applySidebarCollapsed(useUi.getState().sidebarCollapsed);
 
 // For browser-driven tests, next to __bcPlayer.
 if (import.meta.env.DEV) Object.assign(window, { __bcUi: useUi });
