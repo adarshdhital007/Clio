@@ -89,6 +89,7 @@ export async function syncPlayCountsToVercelBlob(dataDir, { force = false } = {}
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: 'application/json; charset=utf-8',
+    cacheControlMaxAge: 60,
   });
 
   lastUploadedHash = bodyHash;

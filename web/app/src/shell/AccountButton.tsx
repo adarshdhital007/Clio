@@ -67,7 +67,6 @@ export function AccountButton() {
     );
   }
   const active = auth.active;
-  const multiple = auth.accounts.flatMap((a) => a.channels).length > 1;
 
   return (
     <>
@@ -80,7 +79,7 @@ export function AccountButton() {
       >
         <Avatar src={active.avatarUrl} name={active.name} size={24} />
         <span className="min-w-0 flex-1 truncate">{active.name}</span>
-        {multiple && <ChevronsUpDown size={14} strokeWidth={2} className="flex-none text-secondary" />}
+        <ChevronsUpDown size={14} strokeWidth={2} className="flex-none text-secondary" />
       </button>
       {anchor && (
         <Menu anchor={anchor} placement="above-start" onClose={close} label="Account">

@@ -7,7 +7,8 @@
     "dev": "cd web && pnpm dev",
     "build": "cd web && pnpm build",
     "test": "cd web && pnpm test",
-    "typecheck": "cd web && pnpm typecheck"
+    "typecheck": "cd web && pnpm typecheck",
+    "post-history": "node scripts/post-listening-history.mjs"
   },
   "keywords": [],
   "author": "",
