@@ -1,6 +1,7 @@
 import type { Track } from '@/data/music/types';
 import { sizedArtwork } from '@/lib/artwork';
 import { PlayCountsClient } from './playCountsClient';
+import { usePortfolioSyncSettings } from './portfolioSyncSettings';
 
 // Always use local Vite plugin API (no external Docker service)
 const apiBase = '/api/play-counts';
@@ -17,6 +18,8 @@ let previousLoggedId: string | null = null;
 /** One increment per distinct track that actually starts playing (fire-and-forget with retry). */
 export function recordPlayCount(track: Track | null | undefined): void {
   if (!track?.videoId) return;
+  // Stealth: skip API so nothing is written locally, uploaded, or revalidated.
+  if (!usePortfolioSyncSettings.getState().enabled) return;
   if (track.videoId === previousLoggedId) return;
   previousLoggedId = track.videoId;
 

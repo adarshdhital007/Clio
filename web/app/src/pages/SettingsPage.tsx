@@ -8,6 +8,7 @@ import { useDiscord } from '@/extension/useDiscord';
 import { useExtension } from '@/extension/useExtension';
 import { useYtAuth } from '@/extension/useYtAuth';
 import { useParty } from '@/party/useParty';
+import { usePortfolioSyncSettings } from '@/listening/portfolioSyncSettings';
 import { useHistorySettings } from '@/playback/historyReporting';
 import { Select } from '@/components/Select';
 import { AUTOMIX_BARS } from '@/playback/automix/choices';
@@ -65,6 +66,8 @@ export default function SettingsPage() {
   const showNerdStats = usePlayer((s) => s.showNerdStats);
   const shareHistory = useHistorySettings((s) => s.share);
   const setShareHistory = useHistorySettings((s) => s.setShare);
+  const saveListeningStats = usePortfolioSyncSettings((s) => s.enabled);
+  const setSaveListeningStats = usePortfolioSyncSettings((s) => s.setEnabled);
   const { setAutoplay, setCrossfade, setAutomix, setAutomixBars, setShowNerdStats } = usePlayer.getState();
   const [lyrics, setLyrics] = useState(false);
   const present = extension.state === 'present';
@@ -113,6 +116,12 @@ export default function SettingsPage() {
             }
             checked={shareHistory}
             onChange={setShareHistory}
+          />
+          <Toggle
+            label="Save Listening Stats"
+            detail="Sync plays to your portfolio. Turn off for stealth: nothing is logged, uploaded, or revalidated online."
+            checked={saveListeningStats}
+            onChange={setSaveListeningStats}
           />
           <CanvasToggle />
         </section>
