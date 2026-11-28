@@ -95,7 +95,33 @@ export async function syncPlayCountsToVercelBlob(dataDir, { force = false } = {}
   lastUploadedHash = bodyHash;
   writePublicUrl(dataDir, blob.url);
 
+  // Notify portfolio site to revalidate the listening page
+  void notifyPortfolioRevalidate();
+
   return { url: blob.url };
+}
+
+async function notifyPortfolioRevalidate() {
+  const url = process.env.PORTFOLIO_REVALIDATE_URL?.trim();
+  const secret = process.env.PORTFOLIO_REVALIDATE_SECRET?.trim();
+  if (!url || !secret) return;
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${secret}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (!res.ok) {
+      console.warn(`[Portfolio] Revalidate returned ${res.status}`);
+    } else {
+      console.log('[Portfolio] Revalidate triggered');
+    }
+  } catch (error) {
+    console.warn('[Portfolio] Revalidate failed:', error.message || String(error));
+  }
 }
 
 export function scheduleVercelBlobSync(dataDir) {
