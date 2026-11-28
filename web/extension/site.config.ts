@@ -26,11 +26,14 @@ function trimOrigin(value: string | undefined): string {
   return value?.trim().replace(/\/+$/, '') ?? '';
 }
 
-/** Primary web app origin (popup link, homepage_url) from env, else local dev. */
+/** Public site. Env overrides this; localhost is added separately for dev builds. */
+const SITE_ORIGIN = 'https://time.adarshdhital.me';
+
+/** Primary web app origin (popup link, homepage_url). */
 export const PRODUCTION_ORIGIN =
   trimOrigin(process.env.CLIO_SITE_ORIGIN) ||
   trimOrigin(process.env.VITE_SITE_ORIGIN) ||
-  DEV_ORIGIN;
+  SITE_ORIGIN;
 
 function parseOriginList(raw: string): string[] {
   return raw
