@@ -130,8 +130,6 @@ export async function lookupLyrics(track: LyricsTrack, { only, onSource }: Looku
         });
       case 'better-lyrics':
         return providers.betterLyrics(query);
-      case 'better-lyrics-portato':
-        return providers.betterLyricsPortato(query);
       case 'paxsenix':
         return providers.paxSenix(query);
       case 'paxsenix-spotify':
@@ -162,7 +160,7 @@ export async function lookupLyrics(track: LyricsTrack, { only, onSource }: Looku
     return fetchFrom(source)
       .catch(() => null)
       .then((parsed) => {
-        // An instrumental's notice is no lyrics, from whichever source relays it (QQ through Portato, KuGou).
+        // An instrumental's notice is no lyrics, from whichever source relays it (KuGou and others).
         const result = parsed?.lines.some((l) => l.text.trim()) && !isInstrumentalNotice(parsed.lines) ? toResult(source, parsed) : null;
         onSource?.(source, result ? 'found' : 'missing');
         return result;

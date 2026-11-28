@@ -28,6 +28,7 @@ import { Credits, PageLink, pageLink } from './Lcd';
 import { LyricsPanel } from './LyricsPanel';
 import { MeshBackdrop } from './MeshBackdrop';
 import { albumPageFor } from './nowPlayingLinks';
+import { PanelResizeHandle } from './PanelResizeHandle';
 import { UpNext } from './UpNext';
 import { MixWindowHighlight, NerdStats } from './NerdStats';
 import { useScrubber } from './useScrubber';
@@ -148,6 +149,8 @@ export function FullScreenPlayer() {
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
   const setFullScreen = useUi((s) => s.setFullScreen);
   const video = useHasVideo(nowPlaying?.videoId);
+  const lyricsWidth = useUi((s) => s.fullLyricsWidth);
+  const setLyricsWidth = useUi((s) => s.setFullLyricsWidth);
   // The right-hand column: the lyrics, Up Next, or nothing. Lyrics toggle bottom left, Up Next bottom right.
   // A music video opens on its own, without the lyrics.
   const [panel, setPanel] = useState<'lyrics' | 'queue' | null>(() =>
@@ -276,11 +279,12 @@ export function FullScreenPlayer() {
             ? `absolute inset-x-0 bottom-0 flex justify-center bg-[linear-gradient(to_top,rgb(0_0_0/0.72),rgb(0_0_0/0.35)_55%,transparent)] px-6 pt-32 pb-16 transition-opacity duration-300${hidden}`
             : `grid h-full items-center justify-center gap-x-[clamp(48px,7vw,144px)] px-[clamp(24px,9vw,144px)] py-16 max-md:px-6 max-md:pb-18 ${
                 column
-                  ? 'grid-cols-[var(--art)_minmax(0,38vw)] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[minmax(0,1fr)_auto] max-md:items-stretch max-md:gap-y-4'
+                  ? 'grid-cols-[var(--art)_minmax(0,var(--lyrics-col))] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[minmax(0,1fr)_auto] max-md:items-stretch max-md:gap-y-4'
                   : 'grid-cols-[var(--art)]'
               }`
         }
         data-lyrics={column || undefined}
+        style={column ? ({ '--lyrics-col': `${lyricsWidth}px` } as React.CSSProperties) : undefined}
       >
         <section
           className={
@@ -377,16 +381,22 @@ export function FullScreenPlayer() {
         </section>
 
         {showLyrics && (
-          <section className="flex min-h-0 animate-fade-in self-stretch" aria-label="Lyrics">
+          <section className="relative flex min-h-0 animate-fade-in self-stretch max-md:w-full" aria-label="Lyrics">
+            <div className="max-md:hidden">
+              <PanelResizeHandle width={lyricsWidth} onWidth={setLyricsWidth} label="Resize lyrics" />
+            </div>
             <LyricsPanel variant="full" />
           </section>
         )}
         {showQueue && (
           // Up Next in the right-hand column: the side panel's list, laid out as a column.
           <section
-            className="flex min-h-0 animate-fade-in flex-col self-stretch [mask-image:linear-gradient(180deg,#000_calc(100%-80px),transparent)]"
+            className="relative flex min-h-0 animate-fade-in flex-col self-stretch [mask-image:linear-gradient(180deg,#000_calc(100%-80px),transparent)] max-md:w-full"
             aria-label="Up Next"
           >
+            <div className="max-md:hidden">
+              <PanelResizeHandle width={lyricsWidth} onWidth={setLyricsWidth} label="Resize Up Next" />
+            </div>
             <UpNext />
           </section>
         )}

@@ -145,7 +145,6 @@ async function betterLyricsAt(endpoint: string, q: LyricsQuery): Promise<Parsed 
   return body ? parseProvider(body) : null;
 }
 export const betterLyrics = (q: LyricsQuery) => betterLyricsAt('https://lyrics-api.boidu.dev/getLyrics', q);
-export const betterLyricsPortato = (q: LyricsQuery) => betterLyricsAt('https://lyrics-api.boidu.dev/qq/getLyrics', q);
 
 // ---- Unison (Unison.kt) -----------------------------------------------------------------------
 

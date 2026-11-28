@@ -2,11 +2,37 @@ import { create } from 'zustand';
 
 export type SidePanel = 'up-next' | 'lyrics' | null;
 
+const BANNER_KEY = 'clio:install-banner-dismissed';
+const SIDE_WIDTH_KEY = 'clio:side-panel-width';
+const FULL_LYRICS_WIDTH_KEY = 'clio:full-lyrics-width';
+
+const SIDE_WIDTH_MIN = 260;
+const SIDE_WIDTH_MAX = 560;
+const SIDE_WIDTH_DEFAULT = 300;
+const FULL_LYRICS_WIDTH_MIN = 280;
+const FULL_LYRICS_WIDTH_MAX = 720;
+const FULL_LYRICS_WIDTH_DEFAULT = 480;
+
+function clamp(n: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, n));
+}
+
+function loadWidth(key: string, fallback: number, min: number, max: number): number {
+  const raw = Number(localStorage.getItem(key));
+  return Number.isFinite(raw) ? clamp(raw, min, max) : fallback;
+}
+
 interface UiState {
   /** The right-hand glass panel (report §7); one of Up Next or Lyrics at a time. */
   sidePanel: SidePanel;
   toggleSidePanel: (panel: Exclude<SidePanel, null>) => void;
   closeSidePanel: () => void;
+  /** Side panel width in px (lyrics / Up Next). */
+  sidePanelWidth: number;
+  setSidePanelWidth: (width: number) => void;
+  /** Full-screen lyrics column width in px. */
+  fullLyricsWidth: number;
+  setFullLyricsWidth: (width: number) => void;
   /** The full-screen player: artwork, controls and lyrics over the artwork's mesh (report §7). */
   fullScreen: boolean;
   setFullScreen: (open: boolean) => void;
@@ -18,12 +44,22 @@ interface UiState {
   dismissInstallBanner: () => void;
 }
 
-const BANNER_KEY = 'clio:install-banner-dismissed';
-
 export const useUi = create<UiState>()((set) => ({
   sidePanel: null,
   toggleSidePanel: (panel) => set((s) => ({ sidePanel: s.sidePanel === panel ? null : panel })),
   closeSidePanel: () => set({ sidePanel: null }),
+  sidePanelWidth: loadWidth(SIDE_WIDTH_KEY, SIDE_WIDTH_DEFAULT, SIDE_WIDTH_MIN, SIDE_WIDTH_MAX),
+  setSidePanelWidth: (width) => {
+    const sidePanelWidth = clamp(width, SIDE_WIDTH_MIN, SIDE_WIDTH_MAX);
+    localStorage.setItem(SIDE_WIDTH_KEY, String(sidePanelWidth));
+    set({ sidePanelWidth });
+  },
+  fullLyricsWidth: loadWidth(FULL_LYRICS_WIDTH_KEY, FULL_LYRICS_WIDTH_DEFAULT, FULL_LYRICS_WIDTH_MIN, FULL_LYRICS_WIDTH_MAX),
+  setFullLyricsWidth: (width) => {
+    const fullLyricsWidth = clamp(width, FULL_LYRICS_WIDTH_MIN, FULL_LYRICS_WIDTH_MAX);
+    localStorage.setItem(FULL_LYRICS_WIDTH_KEY, String(fullLyricsWidth));
+    set({ fullLyricsWidth });
+  },
   fullScreen: false,
   setFullScreen: (fullScreen) => set({ fullScreen }),
   drawerOpen: false,
