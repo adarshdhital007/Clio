@@ -27,7 +27,7 @@ function trimOrigin(value: string | undefined): string {
 }
 
 /** Public site. Env overrides this; localhost is added separately for dev builds. */
-const SITE_ORIGIN = 'https://time.adarshdhital.me';
+const SITE_ORIGIN = 'https://clio.adarshdhital.me';
 
 /** Primary web app origin (popup link, homepage_url). */
 export const PRODUCTION_ORIGIN =
