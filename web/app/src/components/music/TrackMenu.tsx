@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ListEnd, ListPlus, ListStart, MoreHorizontal, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ListEnd, ListPlus, ListStart, MoreHorizontal, Moon, Star } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator, type MenuPlacement } from '@/components/Menu';
 import {
@@ -9,6 +9,11 @@ import {
   useSignedIn,
 } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
+import {
+  formatSleepRemaining,
+  SLEEP_TIMER_OPTIONS,
+  useSleepTimer,
+} from '@/playback/sleepTimer';
 import { usePlayer } from '@/state/player';
 
 function PlaylistChoices({ videoId, onDone, onBack }: { videoId: string; onDone: () => void; onBack: () => void }) {
@@ -76,11 +81,85 @@ function AccountItems({ track, onClose, onPlaylists }: { track: Track; onClose: 
   );
 }
 
-function TrackMenuItems({ track, onClose }: { track: Track; onClose: () => void }) {
-  const [view, setView] = useState<'main' | 'playlists'>('main');
+function SleepTimerChoices({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
+  const choice = useSleepTimer((s) => s.choice);
+  const setChoice = useSleepTimer((s) => s.setChoice);
+  return (
+    <>
+      <MenuItem icon={<ChevronLeft size={14} />} onSelect={onBack}>
+        Back
+      </MenuItem>
+      <MenuSeparator />
+      <MenuHeader>Sleep Timer</MenuHeader>
+      {SLEEP_TIMER_OPTIONS.map((option) => (
+        <MenuItem
+          key={option.value}
+          checked={choice === option.value}
+          onSelect={() => {
+            setChoice(option.value);
+            onDone();
+          }}
+        >
+          {option.label}
+        </MenuItem>
+      ))}
+    </>
+  );
+}
+
+function SleepTimerItem({ onOpen }: { onOpen: () => void }) {
+  const choice = useSleepTimer((s) => s.choice);
+  const endsAt = useSleepTimer((s) => s.endsAt);
+  const endOfTrack = useSleepTimer((s) => s.endOfTrack);
+  const [detail, setDetail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (endOfTrack) {
+      setDetail('End of track');
+      return;
+    }
+    if (endsAt === null) {
+      setDetail(null);
+      return;
+    }
+    const tick = () => setDetail(formatSleepRemaining(endsAt));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [choice, endsAt, endOfTrack]);
+
+  return (
+    <MenuItem
+      icon={<Moon size={15} />}
+      trailing={
+        <span className="inline-flex items-center gap-1">
+          {detail}
+          <ChevronRight size={14} />
+        </span>
+      }
+      onSelect={onOpen}
+    >
+      Sleep Timer
+    </MenuItem>
+  );
+}
+
+function TrackMenuItems({
+  track,
+  onClose,
+  sleepTimer,
+}: {
+  track: Track;
+  onClose: () => void;
+  sleepTimer?: boolean;
+}) {
+  const [view, setView] = useState<'main' | 'playlists' | 'sleep'>('main');
   const signedIn = useSignedIn();
   if (view === 'playlists') {
     return <PlaylistChoices videoId={track.videoId} onDone={onClose} onBack={() => setView('main')} />;
+  }
+  if (view === 'sleep') {
+    return <SleepTimerChoices onDone={onClose} onBack={() => setView('main')} />;
   }
   const { playNext, addToQueue } = usePlayer.getState();
   return (
@@ -91,6 +170,12 @@ function TrackMenuItems({ track, onClose }: { track: Track; onClose: () => void 
       <MenuItem icon={<ListEnd size={15} />} onSelect={() => (onClose(), addToQueue([track]))}>
         Add to Queue
       </MenuItem>
+      {sleepTimer && (
+        <>
+          <MenuSeparator />
+          <SleepTimerItem onOpen={() => setView('sleep')} />
+        </>
+      )}
       {signedIn && <AccountItems track={track} onClose={onClose} onPlaylists={() => setView('playlists')} />}
     </>
   );
@@ -105,6 +190,7 @@ export function TrackMenu({
   className,
   placement,
   onOpenChange,
+  sleepTimer,
 }: {
   track: Track;
   className?: string;
@@ -112,6 +198,8 @@ export function TrackMenu({
   placement?: MenuPlacement;
   /** Told when the menu opens and closes; most mounts don't need to know. */
   onOpenChange?: (open: boolean) => void;
+  /** Now-playing menus only: Sleep Timer submenu. */
+  sleepTimer?: boolean;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setAnchor(null), []);
@@ -136,7 +224,7 @@ export function TrackMenu({
       </button>
       {anchor && (
         <Menu anchor={anchor} placement={placement} onClose={close} label={track.title}>
-          <TrackMenuItems track={track} onClose={close} />
+          <TrackMenuItems track={track} onClose={close} sleepTimer={sleepTimer} />
         </Menu>
       )}
     </>

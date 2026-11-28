@@ -21,6 +21,7 @@ import {
   type QueueSource,
 } from '@/playback/queue/timeline';
 import { recordPlayCount } from '@/listening/recordPlayCount';
+import { consumeEndOfTrackSleepTimer } from '@/playback/sleepTimer';
 import { trackLog } from '@/playback/trackLog';
 import type { LoadedTrack, StreamStats, YouTubeEngine } from '@/playback/youtube/engine';
 import type { AutomixGraph, AutoDJSnapshot } from '@/playback/automix';
@@ -1016,6 +1017,12 @@ function bindElement(deck: Deck, n: number) {
     if (fade?.pending) cancelCrossfade();
     // AutoMix's outgoing track ran out before the blend's midpoint (a stall): the incoming one is already playing.
     if (graph?.dj.forceHandoff()) return;
+    // Sleep timer › End of track: stop here instead of advancing.
+    if (consumeEndOfTrackSleepTimer()) {
+      usePlayer.setState({ status: 'paused' });
+      intent();
+      return;
+    }
     // The queue moving on by itself is the user's intent, as far as a party is concerned.
     void advance(true).then(intent);
   });
