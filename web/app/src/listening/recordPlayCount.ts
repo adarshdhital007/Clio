@@ -15,12 +15,16 @@ function artistLine(track: Track): string {
 
 let previousLoggedId: string | null = null;
 
-/** One increment per distinct track that actually starts playing (fire-and-forget with retry). */
-export function recordPlayCount(track: Track | null | undefined): void {
+/**
+ * One increment each time a track starts. The same id is skipped so pause/resume
+ * and a second `play` event don't double count. `replay` is a restart of that
+ * same id (repeat one), which is a new play.
+ */
+export function recordPlayCount(track: Track | null | undefined, replay = false): void {
   if (!track?.videoId) return;
   // Stealth: skip API so nothing is written locally, uploaded, or revalidated.
   if (!usePortfolioSyncSettings.getState().enabled) return;
-  if (track.videoId === previousLoggedId) return;
+  if (!replay && track.videoId === previousLoggedId) return;
   previousLoggedId = track.videoId;
 
   const imageUrl = track.thumbnail ? sizedArtwork(track.thumbnail, 320) : undefined;

@@ -747,6 +747,9 @@ async function advance(auto: boolean): Promise<void> {
     return;
   }
   if (plan.kind === 'repeat-one') {
+    const { queue, index } = usePlayer.getState();
+    // Same element seeks to 0, so the play listener still sees the id it just logged.
+    recordPlayCount(queue[index]?.track, true);
     const audio = getAudio();
     if (audio) {
       audio.currentTime = 0;
