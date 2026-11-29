@@ -1,15 +1,13 @@
 // Registers <am-lyrics>.
 import '@uimaxbai/am-lyrics/am-lyrics.js';
-import { Check, ChevronDown, Loader2, Minus, Settings2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Loader2, Settings2 } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useCanvas } from '@/data/spotify/canvas';
 import { getBridge } from '@/extension/bridge';
-import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { LyricClock } from '@/lyrics/clock';
 import { onUngrantedChange, ungrantedOrigins } from '@/lyrics/http';
-import type { SourceState } from '@/lyrics/repository';
-import { enabledSources } from '@/lyrics/settings';
-import { sourceById, type LyricsSourceId } from '@/lyrics/sources';
+import { sourceById } from '@/lyrics/sources';
+import { bindLyricsViewControls } from '@/lyrics/viewControls';
 import { useLyrics, useLyricsUi } from '@/lyrics/useLyrics';
 import { getAudio, getPlayhead, usePlayer } from '@/state/player';
 import { LyricsSettings } from './LyricsSettings';
@@ -31,6 +29,8 @@ type AmLyricsElement = HTMLElement & {
  * so the lyrics never scrolled.
  */
 const HIDE_FOOTER = '.lyrics-footer { visibility: hidden !important; pointer-events: none !important; }';
+// Romanize, translate, format, and download live in Lyric settings instead.
+const HIDE_HEADER = '.lyrics-header { display: none !important; }';
 
 /** The phone's lyric typeface (@font-face in styles/global.css), then the app's. */
 const LYRIC_FONT = "'Clio SF Pro Display', 'DM Sans', system-ui, sans-serif";
@@ -121,16 +121,15 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
     host.current?.append(el);
     element.current = el;
     const unmounted = new AbortController();
+    let unbindControls = () => {};
     void Promise.resolve(el.updateComplete).then(() => {
       const root = el.shadowRoot;
-      if (!root) return;
+      if (!root || unmounted.signal.aborted) return;
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync(HIDE_FOOTER + FAR_LINES + FULL_SIZE);
+      sheet.replaceSync(HIDE_HEADER + HIDE_FOOTER + FAR_LINES + FULL_SIZE);
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-      // The full-screen column fades its top edge, but am-lyrics' toolbar
-      // (romanize, translate, download) sits at the top of the same scroller
-      // until the lines push it away. The fade grows with the scroll instead,
-      // so the toolbar is never under it.
+      unbindControls = bindLyricsViewControls(root);
+      // The full-screen column fades its top edge as the lines scroll.
       const scroller = root.querySelector('.lyrics-container');
       const target = host.current;
       if (!full || !scroller || !target) return;
@@ -140,6 +139,7 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
     });
     return () => {
       unmounted.abort();
+      unbindControls();
       el.removeEventListener('line-click', onLineClick);
       el.remove();
       element.current = null;
@@ -234,77 +234,20 @@ function useUngranted(): string[] {
     .filter(Boolean);
 }
 
-const NO_STATES: Partial<Record<LyricsSourceId, SourceState>> = {};
-
-/** The provider picker: which provider these lyrics are from, and the others' answers for this track. */
-function ProviderPicker({ current, full }: { current: LyricsSourceId | null; full: boolean }) {
-  const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? '');
-  const states = useLyricsUi((s) => s.states[videoId]) ?? NO_STATES;
-  const picked = useLyricsUi((s) => s.picked[videoId]);
-  const pick = useLyricsUi((s) => s.pick);
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+/** Opens lyric settings. Out of the way until the pointer is over the lyrics, so the lines stay clear. */
+function LyricsSettingsButton() {
   const [settings, setSettings] = useState(false);
-  const close = useCallback(() => setAnchor(null), []);
-  const label = current ? sourceById(current)?.label : 'Lyrics';
-
   return (
-    // In full screen the picker sits quietly above the lines, shown on hover.
-    <div
-      className={
-        full
-          ? 'flex items-center justify-between pb-1 opacity-0 transition-opacity duration-200 group-hover/panel:opacity-100 focus-within:opacity-100'
-          : 'flex items-center justify-between px-4 pt-4 pb-1'
-      }
-    >
+    <>
       <button
-        className="inline-flex items-center gap-1 rounded-[8px] px-2 py-1 type-callout-emphasized text-secondary hover:bg-quinary"
-        aria-haspopup="menu"
-        onClick={(e) => setAnchor(e.currentTarget)}
-      >
-        <span>{label}</span>
-        <ChevronDown size={14} />
-      </button>
-      <button
-        className="grid size-7 place-items-center rounded-[8px] text-secondary hover:bg-quinary"
+        className="absolute top-2 right-2 z-1 grid size-7 place-items-center rounded-[8px] text-secondary opacity-0 transition-opacity duration-200 hover:bg-quinary group-hover/panel:opacity-100 focus-visible:opacity-100 max-sm:opacity-100"
         aria-label="Lyric settings"
         onClick={() => setSettings(true)}
       >
         <Settings2 size={16} />
       </button>
-      {anchor && (
-        <Menu anchor={anchor} placement="below-end" onClose={close} label="Lyrics provider">
-          <MenuItem checked={!picked} onSelect={() => (close(), pick(videoId, null))}>
-            Best available
-          </MenuItem>
-          <MenuSeparator />
-          <MenuHeader>Providers</MenuHeader>
-          {enabledSources().map((id) => {
-            const state = states[id];
-            return (
-              <MenuItem
-                key={id}
-                checked={picked === id}
-                trailing={
-                  state === 'pending' ? (
-                    <Loader2 size={13} className="animate-spin" />
-                  ) : state === 'found' ? (
-                    <Check size={13} />
-                  ) : state === 'missing' ? (
-                    <Minus size={13} />
-                  ) : undefined
-                }
-                onSelect={() => (close(), pick(videoId, id))}
-              >
-                {sourceById(id)?.label}
-              </MenuItem>
-            );
-          })}
-          <MenuSeparator />
-          <MenuItem onSelect={() => (close(), setSettings(true))}>Lyric Settings…</MenuItem>
-        </Menu>
-      )}
       {settings && <LyricsSettings onClose={() => setSettings(false)} />}
-    </div>
+    </>
   );
 }
 
@@ -371,7 +314,7 @@ const fullSizes =
   '[--clio-lyric-size:26px] min-[980px]:[--clio-lyric-size:30px] min-[1320px]:[--clio-lyric-size:36px] min-[1680px]:[--clio-lyric-size:42px]';
 
 /**
- * The lyrics, with their provider picker and empty states: the side panel
+ * The lyrics and their empty states: the side panel
  * (report §7), and the right-hand column of the full-screen player, where the
  * lines are larger and the player's mesh stands in for the Canvas.
  */
@@ -395,7 +338,7 @@ export function LyricsPanel({ variant = 'panel' }: { variant?: 'panel' | 'full' 
   return (
     <div className={full ? `${panel} ${fullSizes}` : panel}>
       {canvas && variant === 'panel' && <CanvasBackdrop url={canvas} />}
-      <ProviderPicker current={result?.source ?? null} full={full} />
+      <LyricsSettingsButton />
       {/* Only worth raising when nothing was found: then the hosts behind the extension might have it. */}
       {ungranted.length > 0 && !result && !lyrics.isFetching && <PermissionNotice origins={ungranted} />}
       {!hasTrack ? (
@@ -412,12 +355,12 @@ export function LyricsPanel({ variant = 'panel' }: { variant?: 'panel' | 'full' 
       ) : picked ? (
         <div className={empty}>
           <p className={emptyTitle}>Not on {sourceById(picked)?.label ?? 'this provider'}</p>
-          <p>This provider hasn’t got this song. Pick another, or Best available, in the list above.</p>
+          <p>This provider hasn’t got this song. Choose another in Lyric settings.</p>
         </div>
       ) : (
         <div className={empty}>
           <p className={emptyTitle}>No lyrics available</p>
-          <p>None of the lyric providers has this song. Try another in the list above.</p>
+          <p>None of the lyric providers has this song.</p>
         </div>
       )}
     </div>

@@ -1,8 +1,7 @@
 import { INSTRUMENTAL_NOTICE, line, lineAlignments, withInstrumentalGaps, wordsFromRuns, type LyricLine, type TimedRun } from './model';
-import { decodeEntities, parseEnhancedLrc, parseLrc, parseProvider, parseTtml, plainLines, type Parsed } from './parse';
+import { decodeEntities, parseLrc, parseProvider, parseTtml, plainLines, type Parsed } from './parse';
 import { findLyricsBrowseId, timedYoutubeLyrics } from './youtube';
 import { lyricsGet, urlWith } from './http';
-import { appleWebToken } from '@/data/apple/webToken';
 
 /**
  * Every provider, ported from shared/…/data/lyrics/<Name>.kt. Each takes the
@@ -138,29 +137,6 @@ export async function bini(q: LyricsQuery, get: SharedGet, hit: BiniHit | null):
   return parsed ? { ...parsed, isrc: found.isrc || null } : null;
 }
 
-// ---- BetterLyrics (BetterLyrics.kt) -----------------------------------------------------------
-
-async function betterLyricsAt(endpoint: string, q: LyricsQuery): Promise<Parsed | null> {
-  const body = await lyricsGet(urlWith(endpoint, { s: q.title, a: q.artist, d: seconds(q.durationMs), al: q.album }));
-  return body ? parseProvider(body) : null;
-}
-export const betterLyrics = (q: LyricsQuery) => betterLyricsAt('https://lyrics-api.boidu.dev/getLyrics', q);
-
-// ---- Unison (Unison.kt) -----------------------------------------------------------------------
-
-export async function unison(q: LyricsQuery): Promise<Parsed | null> {
-  const body = json<{ success?: boolean; data?: { lyrics?: string; format?: string; syncType?: string } }>(
-    await lyricsGet(urlWith('https://unison.boidu.dev/lyrics', { song: q.title, artist: q.artist, album: q.album, duration: seconds(q.durationMs) })),
-  );
-  const data = body?.success ? body.data : null;
-  const text = data?.lyrics?.trim();
-  if (!text) return null;
-  if (data!.format?.toLowerCase() === 'ttml') return fromTtml(text);
-  if (data!.syncType?.toLowerCase() === 'plain') return fromLines(plainLines(text));
-  const enhanced = parseEnhancedLrc(text);
-  return fromLines(enhanced.length ? enhanced : parseLrc(text));
-}
-
 // ---- PaxSenix (PaxSenix.kt) ---------------------------------------------------------------------
 
 interface Candidate {
@@ -279,18 +255,6 @@ export function parsePaxSenixTimed(raw: string): LyricLine[] | null {
 }
 
 const paxResponse = (raw: string | null): Parsed | null => (raw ? fromLines(parsePaxSenixTimed(raw)) ?? parseProvider(raw) : null);
-
-export async function paxSenix(q: LyricsQuery): Promise<Parsed | null> {
-  const token = await appleWebToken();
-  if (!token) return null;
-  const search = await lyricsGet(
-    urlWith('https://amp-api.music.apple.com/v1/catalog/us/search', { term: `${q.title} ${q.artist}`, types: 'songs', limit: 10, l: 'en-US' }),
-    { route: 'extension', headers: { Authorization: `Bearer ${token}` } },
-  );
-  const id = bestCandidate(json(search), q)?.id;
-  if (!id) return null;
-  return paxResponse(await lyricsGet(urlWith('https://lyrics.paxsenix.org/apple-music/lyrics', { id, ttml: 'true' })));
-}
 
 function paxApi(path: string, params: Record<string, string>, key: string) {
   return lyricsGet(urlWith(`https://api.paxsenix.org/${path}`, params), {

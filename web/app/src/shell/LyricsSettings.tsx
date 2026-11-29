@@ -1,10 +1,13 @@
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Loader2, Minus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getBridge } from '@/extension/bridge';
 import { LYRIC_EXTENSION_ORIGINS as EXTENSION_ORIGINS } from '@/lyrics/http';
 import { useLyricsSettings } from '@/lyrics/settings';
-import { sourceById } from '@/lyrics/sources';
+import { sourceById, type LyricsSourceId } from '@/lyrics/sources';
+import { useLyricsUi } from '@/lyrics/useLyrics';
+import { useLyricsViewControls, type LyricsDownloadFormat } from '@/lyrics/viewControls';
+import { usePlayer } from '@/state/player';
 
 const section = 'mx-1 mt-[18px] mb-1.5 type-subhead-emphasized uppercase text-secondary';
 const note = 'mx-1 mb-2 type-callout text-secondary';
@@ -13,6 +16,103 @@ const row = 'flex items-center gap-2 py-2 pr-2.5 pl-3';
 const toggle = 'flex min-w-0 flex-1 cursor-pointer items-center gap-2.5';
 const checkbox = 'size-4 accent-key';
 const moveButton = 'grid size-[26px] place-items-center rounded-[6px] text-secondary enabled:hover:bg-quaternary disabled:opacity-30';
+
+/** Which provider to show for the song that's playing. */
+function ThisSong() {
+  const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? '');
+  const title = usePlayer((s) => s.nowPlaying?.title ?? '');
+  const order = useLyricsSettings((s) => s.order);
+  const disabled = useLyricsSettings((s) => s.disabled);
+  const states = useLyricsUi((s) => (videoId ? s.states[videoId] : undefined));
+  const picked = useLyricsUi((s) => (videoId ? s.picked[videoId] : undefined));
+  const pick = useLyricsUi((s) => s.pick);
+  if (!videoId) return null;
+
+  const sources = order.filter((id) => !disabled.includes(id));
+  const choose = (id: LyricsSourceId | null) => pick(videoId, id);
+
+  return (
+    <>
+      <h3 className={section}>This song</h3>
+      <p className={note}>{title ? `Lyrics for ${title}.` : 'Lyrics for the playing song.'} Best available follows the order below.</p>
+      <div className={group}>
+        <label className={`${row} cursor-pointer`}>
+          <input type="radio" className={checkbox} name="lyrics-for-song" checked={!picked} onChange={() => choose(null)} />
+          <span className="type-body-emphasized">Best available</span>
+        </label>
+        {sources.map((id) => {
+          const state = states?.[id];
+          return (
+            <label key={id} className={`${row} cursor-pointer border-t-[0.5px] border-t-divider`}>
+              <input type="radio" className={checkbox} name="lyrics-for-song" checked={picked === id} onChange={() => choose(id)} />
+              <span className="min-w-0 flex-1 type-body">{sourceById(id)?.label}</span>
+              {state === 'pending' ? (
+                <Loader2 size={13} className="animate-spin text-secondary" />
+              ) : state === 'found' ? (
+                <Check size={13} className="text-secondary" />
+              ) : state === 'missing' ? (
+                <Minus size={13} className="text-secondary" />
+              ) : null}
+            </label>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+const FORMATS: { value: LyricsDownloadFormat; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'lrc', label: 'LRC' },
+  { value: 'ttml', label: 'TTML' },
+  { value: 'plain', label: 'Plain' },
+];
+
+/** Romanization, translation, download format, and download. Hidden on the lyrics themselves. */
+function LyricTools() {
+  const controls = useLyricsViewControls();
+  if (!controls) return null;
+  return (
+    <>
+      <h3 className={section}>View</h3>
+      <div className={group}>
+        <label className={`${row} cursor-pointer`}>
+          <input type="checkbox" className={checkbox} checked={controls.romanization} onChange={controls.toggleRomanization} />
+          <span className="flex min-w-0 flex-col">
+            <span className="type-body-emphasized">Romanization</span>
+            <span className="truncate type-callout text-secondary">Latin letters under lines in another script.</span>
+          </span>
+        </label>
+        <label className={`${row} cursor-pointer border-t-[0.5px] border-t-divider`}>
+          <input type="checkbox" className={checkbox} checked={controls.translation} onChange={controls.toggleTranslation} />
+          <span className="flex min-w-0 flex-col">
+            <span className="type-body-emphasized">Translation</span>
+            <span className="truncate type-callout text-secondary">English under each line.</span>
+          </span>
+        </label>
+        <label className={`${row} border-t-[0.5px] border-t-divider`}>
+          <span className="min-w-0 flex-1 type-body-emphasized">Download format</span>
+          <select
+            className="rounded-[8px] bg-page px-2 py-1 type-callout text-primary"
+            value={controls.format}
+            onChange={(event) => controls.setFormat(event.currentTarget.value as LyricsDownloadFormat)}
+          >
+            {FORMATS.map((format) => (
+              <option key={format.value} value={format.value}>
+                {format.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className={`${row} border-t-[0.5px] border-t-divider`}>
+          <button type="button" className="type-body-emphasized text-key" onClick={controls.download}>
+            Download lyrics
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
 
 /**
  * Lyric providers, as the desktop's settings have them: switch each on or
@@ -61,6 +161,8 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
         </header>
 
         <div className="overflow-y-auto px-5 pb-5">
+          <ThisSong />
+          <LyricTools />
           <h3 className={section}>Providers</h3>
           <p className={note}>Asked all at once; the first in this order with word-timed lyrics wins.</p>
           <ol className={group}>
@@ -115,15 +217,23 @@ export function LyricsSettings({ onClose }: { onClose: () => void }) {
           )}
 
           <h3 className={section}>PaxSenix key</h3>
-          <input
-            className="w-full rounded-[10px] border-0 bg-quinary px-3 py-2 type-body text-primary"
-            type="password"
-            placeholder="For PaxSenix: Spotify and Musixmatch"
-            value={key}
-            onChange={(e) => setKey(e.currentTarget.value)}
-            onBlur={() => setPaxsenixKey(key)}
-            autoComplete="off"
-          />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPaxsenixKey(key);
+            }}
+          >
+            <input
+              className="w-full rounded-[10px] border-0 bg-quinary px-3 py-2 type-body text-primary"
+              type="password"
+              name="paxsenix-key"
+              placeholder="For PaxSenix: Spotify and Musixmatch"
+              value={key}
+              onChange={(e) => setKey(e.currentTarget.value)}
+              onBlur={() => setPaxsenixKey(key)}
+              autoComplete="off"
+            />
+          </form>
 
           <button className="mt-[18px] type-callout-emphasized text-key" onClick={reset}>
             Restore Defaults

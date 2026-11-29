@@ -218,16 +218,7 @@ async function lyrics() {
   try { isrc ??= findValue(red?.json(), 'isrc'); } catch { /* not JSON */ }
   if (isrc) await capture('lyrics/lrc-red-document.ttml', `https://lrc.red/s/${isrc}.ttml`);
 
-  // 3–4. BetterLyrics, Apple and QQ (Portato).
-  const better = { s: t.title, a: t.artist, d: t.durationSec, al: t.album };
-  await capture('lyrics/betterlyrics.json', q('https://lyrics-api.boidu.dev/getLyrics', better), { headers: json });
-  await capture('lyrics/betterlyrics-portato.json', q('https://lyrics-api.boidu.dev/qq/getLyrics', better), { headers: json });
-
-  // 5. PaxSenix public Apple route, by Apple track id. (The app resolves the
-  // id through amp-api.music.apple.com with a token scraped from the Apple web
-  // player; that search needs Origin music.apple.com, so it is extension-only.)
-  await capture('lyrics/paxsenix-apple.json', q('https://lyrics.paxsenix.org/apple-music/lyrics', { id: t.appleId, ttml: 'true' }), { headers: json });
-  // 6–7. PaxSenix Spotify/Musixmatch need the user's API key: not captured.
+  // PaxSenix Spotify/Musixmatch need the user's API key: not captured.
 
   // 8. LyricsPlus: first mirror that answers.
   for (const host of [
@@ -245,12 +236,7 @@ async function lyrics() {
     if (r?.res.ok) break;
   }
 
-  // 9. Unison.
-  await capture('lyrics/unison.json', q('https://unison.boidu.dev/lyrics', {
-    song: t.title, artist: t.artist, album: t.album, duration: t.durationSec,
-  }), { headers: json });
-
-  // 10. YouTube captions (get_transcript) is captured with the player in phase 3;
+  // YouTube captions (get_transcript) is captured with the player in phase 3;
   // 11. the YouTube Music lyrics tab is captured by the innertube group.
 
   // 12. KuGou: song search, lyric candidates, then the LRC download.

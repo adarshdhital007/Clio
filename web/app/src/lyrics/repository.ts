@@ -128,18 +128,12 @@ export async function lookupLyrics(track: LyricsTrack, { only, onSource }: Looku
           remember(track.videoId, found?.isrc);
           return found;
         });
-      case 'better-lyrics':
-        return providers.betterLyrics(query);
-      case 'paxsenix':
-        return providers.paxSenix(query);
       case 'paxsenix-spotify':
         return providers.paxSenixSpotify(query, paxsenixKey);
       case 'paxsenix-musixmatch':
         return providers.paxSenixMusixmatch(query, paxsenixKey);
       case 'lyrics-plus':
         return providers.lyricsPlus(query);
-      case 'unison':
-        return providers.unison(query);
       case 'youtube-captions':
         return providers.youtubeCaptions(query);
       case 'youtube-music':

@@ -1,8 +1,7 @@
 /**
  * Lyric providers the page can't reach itself (prompt §10.1): hosts that send
  * no CORS headers (KuGou, Musixmatch, Genius, Apple's catalogue search), and
- * a fallback for the ones that only allow some origins (BetterLyrics allows
- * localhost but not an arbitrary production domain).
+ * a fallback for the ones that only allow some origins.
  *
  * Each host is an optional permission, granted once by the user on the
  * extension's own page (grant.html): Chrome only shows a permission prompt
@@ -12,9 +11,6 @@
 export const LYRIC_ORIGINS = [
   'https://lrc.red',
   'https://lyrics-api.binimum.org',
-  'https://lyrics-api.boidu.dev',
-  'https://unison.boidu.dev',
-  'https://lyrics.paxsenix.org',
   'https://api.paxsenix.org',
   'https://lyricsplus.prjktla.my.id',
   'https://lyricsplus.atomix.one',

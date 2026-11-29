@@ -136,14 +136,11 @@ export function AuthGuard({ children }: AuthGuardProps) {
   if (!isAuthenticated) {
     return (
       <div data-clio-auth>
-        <form className="auth-card" onSubmit={handleSubmit} noValidate autoComplete="on">
-          <div className="auth-field">
-            <label className="auth-label" htmlFor="clio-auth-username">
-              Username
-            </label>
+        <form className="auth-form" onSubmit={handleSubmit} noValidate autoComplete="on">
+          <label htmlFor="clio-auth-username">
+            Username
             <input
               id="clio-auth-username"
-              className="auth-input"
               type="text"
               name="username"
               value={username}
@@ -153,18 +150,13 @@ export function AuthGuard({ children }: AuthGuardProps) {
               autoCorrect="off"
               spellCheck={false}
               maxLength={128}
-              inputMode="text"
               required
             />
-          </div>
-
-          <div className="auth-field">
-            <label className="auth-label" htmlFor="clio-auth-password">
-              Password
-            </label>
+          </label>
+          <label htmlFor="clio-auth-password">
+            Password
             <input
               id="clio-auth-password"
-              className="auth-input"
               type="password"
               name="password"
               value={password}
@@ -173,19 +165,15 @@ export function AuthGuard({ children }: AuthGuardProps) {
               maxLength={256}
               required
             />
-          </div>
-
+          </label>
           {error ? (
             <p className="auth-error" role="alert">
               {error}
             </p>
           ) : null}
-
-          <div className="auth-actions">
-            <button className="auth-submit" type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in…' : 'Next'}
-            </button>
-          </div>
+          <button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Signing in' : 'Sign in'}
+          </button>
         </form>
       </div>
     );

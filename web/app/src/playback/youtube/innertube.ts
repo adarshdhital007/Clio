@@ -2,6 +2,7 @@ import type { Innertube, Types } from 'youtubei.js/web';
 import { getBridge } from '@/extension/bridge';
 import { ensureYtAuth, identityOf, noteMusicIdentity } from '@/extension/useYtAuth';
 import { trackLog } from '../trackLog';
+import { installParserNodes } from './parserNodes';
 
 /**
  * The page's YouTube.js instance, created on first use (YouTube.js is large,
@@ -188,7 +189,9 @@ async function isFirstRun(): Promise<boolean> {
 
 async function create(fetch: typeof globalThis.fetch = simpleRequestFetch): Promise<Innertube> {
   const started = performance.now();
-  const { Innertube, Platform, UniversalCache } = await import('youtubei.js/web');
+  const youtubei = await import('youtubei.js/web');
+  const { Innertube, Platform, UniversalCache } = youtubei;
+  installParserNodes(youtubei);
 
   // Runs the player's signature and n-parameter functions, which YouTube.js
   // extracts from YouTube's player script (as Kira does).

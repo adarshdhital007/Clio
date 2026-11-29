@@ -7,8 +7,7 @@ import { getBridge } from '@/extension/bridge';
  * deadline is short: a lyric that arrives after the second chorus is no use.
  *
  * - `direct`: from the page, for the hosts that allow cross-site requests;
- *   if the browser blocks it anyway (BetterLyrics allows some origins and
- *   not others), it's retried through the extension.
+ *   if the browser blocks it anyway, it's retried through the extension.
  * - `extension`: always through the extension's `lyrics.fetch`, for hosts
  *   that send no CORS headers or need headers a page can't set.
  */
@@ -23,8 +22,6 @@ export const LYRIC_EXTENSION_ORIGINS = [
   'https://music.apple.com',
   'https://amp-api.music.apple.com',
   'https://api.paxsenix.org',
-  'https://lyrics-api.boidu.dev',
-  'https://unison.boidu.dev',
 ];
 
 const DIRECT_TIMEOUT_MS = 6000;
