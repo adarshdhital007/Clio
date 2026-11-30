@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, ListEnd, ListPlus, ListStart, MoreHorizontal, Moon, Star } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator, type MenuPlacement } from '@/components/Menu';
 import {
   useAddToPlaylist,
@@ -201,29 +201,45 @@ export function TrackMenu({
   /** Now-playing menus only: Sleep Timer submenu. */
   sleepTimer?: boolean;
 }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const close = useCallback(() => setAnchor(null), []);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<{ anchor: HTMLElement; point?: { x: number; y: number } } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   useEffect(() => {
-    onOpenChange?.(anchor !== null);
-  }, [anchor, onOpenChange]);
+    onOpenChange?.(open !== null);
+  }, [open, onOpenChange]);
+  // The row marks itself with data-track-context. Right-click there opens this menu.
+  useEffect(() => {
+    const root = buttonRef.current?.closest<HTMLElement>('[data-track-context]');
+    if (!root) return;
+    const onContext = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen({ anchor: root, point: { x: event.clientX, y: event.clientY } });
+    };
+    root.addEventListener('contextmenu', onContext);
+    return () => root.removeEventListener('contextmenu', onContext);
+  }, []);
   return (
     <>
       <button
+        ref={buttonRef}
         className={className}
         aria-label={`More options for ${track.title}`}
         aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        data-open={anchor !== null || undefined}
+        aria-expanded={open !== null}
+        data-open={open !== null || undefined}
         onClick={(event) => {
           event.stopPropagation();
-          setAnchor(anchor ? null : event.currentTarget);
+          setOpen((current) =>
+            current && !current.point && current.anchor === event.currentTarget ? null : { anchor: event.currentTarget },
+          );
         }}
         onDoubleClick={(event) => event.stopPropagation()}
       >
         <MoreHorizontal size={18} strokeWidth={2} />
       </button>
-      {anchor && (
-        <Menu anchor={anchor} placement={placement} onClose={close} label={track.title}>
+      {open && (
+        <Menu anchor={open.anchor} point={open.point} placement={placement} onClose={close} label={track.title}>
           <TrackMenuItems track={track} onClose={close} sleepTimer={sleepTimer} />
         </Menu>
       )}

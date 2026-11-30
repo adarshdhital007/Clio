@@ -130,6 +130,7 @@ export function SearchField({ initial, onSearch }: { initial: string; onSearch: 
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
+              data-track-context={playable ? '' : undefined}
               className={option.kind === 'query' ? hint : `${lockup} ${playable ? lockupMenuCols : lockupCols}`}
               data-active={i === active || undefined}
               onMouseDown={(e) => e.preventDefault()}

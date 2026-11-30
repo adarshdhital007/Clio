@@ -7,6 +7,8 @@ export type MenuPlacement = 'above-start' | 'above-end' | 'below-end';
 interface MenuProps {
   /** The element the menu opens from. */
   anchor: HTMLElement;
+  /** Cursor position for a right-click menu. Overrides placement. */
+  point?: { x: number; y: number };
   placement?: MenuPlacement;
   onClose: () => void;
   label: string;
@@ -20,11 +22,22 @@ interface MenuProps {
  * items, hairline separators, red for destructive items. Closes on Escape, a
  * click outside, or a scroll of the page under it.
  */
-export function Menu({ anchor, placement = 'below-end', onClose, label, matchWidth, children }: MenuProps) {
+export function Menu({ anchor, point, placement = 'below-end', onClose, label, matchWidth, children }: MenuProps) {
   const panel = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<React.CSSProperties>({ visibility: 'hidden' });
 
   useLayoutEffect(() => {
+    if (point) {
+      const margin = 8;
+      const width = panel.current?.offsetWidth ?? 185;
+      const height = panel.current?.offsetHeight ?? 220;
+      let left = point.x;
+      let top = point.y;
+      if (left + width > window.innerWidth - margin) left = Math.max(margin, window.innerWidth - width - margin);
+      if (top + height > window.innerHeight - margin) top = Math.max(margin, point.y - height);
+      setPosition({ left, top, maxHeight: window.innerHeight - margin * 2 });
+      return;
+    }
     const rect = anchor.getBoundingClientRect();
     const gap = 6;
     const width = matchWidth ? { minWidth: rect.width } : {};
@@ -41,7 +54,7 @@ export function Menu({ anchor, placement = 'below-end', onClose, label, matchWid
               ...width,
             },
     );
-  }, [anchor, placement, matchWidth]);
+  }, [anchor, point, placement, matchWidth]);
 
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });

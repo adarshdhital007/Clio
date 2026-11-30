@@ -102,6 +102,7 @@ function Row({ track, variant, position, fallbackArtwork, onPlayRow }: RowProps)
   return (
     <div
       className={`${row} ${rowVariant[variant]}`}
+      data-track-context={unavailable ? undefined : ''}
       data-variant={variant}
       data-current={current || undefined}
       data-unavailable={unavailable}
