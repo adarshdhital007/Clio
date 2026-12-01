@@ -8,10 +8,13 @@ export function PanelResizeHandle({
   width,
   onWidth,
   label = 'Resize panel',
+  enabled = true,
 }: {
   width: number;
   onWidth: (width: number) => void;
   label?: string;
+  /** Off hides the handle. The width still applies. */
+  enabled?: boolean;
 }) {
   const start = useRef<{ x: number; width: number } | null>(null);
 
@@ -40,6 +43,8 @@ export function PanelResizeHandle({
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
   }, []);
+
+  if (!enabled) return null;
 
   return (
     <div

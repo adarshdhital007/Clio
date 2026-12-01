@@ -13,6 +13,7 @@ import {
 } from '@/components/icons/Transport';
 import { FavoriteButton } from '@/components/music/FavoriteButton';
 import { TrackMenu } from '@/components/music/TrackMenu';
+import { continueRemembered, useRememberedPlayback } from '@/playback/rememberPlayback';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { Lcd } from './Lcd';
@@ -31,6 +32,7 @@ export function PlayerBar() {
   const sidePanel = useUi((s) => s.sidePanel);
   const toggleSidePanel = useUi((s) => s.toggleSidePanel);
   const hasTrack = usePlayer((s) => s.nowPlaying !== null);
+  const remembered = useRememberedPlayback();
   const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? null);
   // The queue's entry for what's playing: the track menu needs the full track.
   const track = usePlayer((s) => {
@@ -63,7 +65,12 @@ export function PlayerBar() {
             <button className={transport} disabled={!hasTrack} aria-label="Previous" onClick={previous}>
               <BackwardIcon size={26} />
             </button>
-            <button className={transport} disabled={!hasTrack} aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}>
+            <button
+              className={transport}
+              disabled={!hasTrack && !remembered}
+              aria-label={playing ? 'Pause' : remembered && !hasTrack ? 'Continue' : 'Play'}
+              onClick={() => (hasTrack ? togglePlay() : continueRemembered(remembered!))}
+            >
               {playing ? <PauseIcon size={28} /> : <PlayIcon size={28} />}
             </button>
             <button className={transport} disabled={!hasTrack || !hasNext} aria-label="Next" onClick={next}>

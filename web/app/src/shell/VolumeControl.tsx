@@ -27,12 +27,22 @@ const slider = [
 export const fadeForVolume =
   'transition-opacity group-data-volume-open/actions:pointer-events-none group-data-volume-open/actions:opacity-0';
 
+const inlineSlider = [
+  'block h-4 w-36 cursor-pointer appearance-none bg-transparent',
+  '[&::-webkit-slider-runnable-track]:h-[3px] [&::-webkit-slider-runnable-track]:rounded-none [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--systemPrimary)_var(--fill),var(--systemQuaternary)_var(--fill))]',
+  '[&::-moz-range-track]:h-[3px] [&::-moz-range-track]:rounded-none [&::-moz-range-track]:bg-[linear-gradient(to_right,var(--systemPrimary)_var(--fill),var(--systemQuaternary)_var(--fill))]',
+  '[&::-webkit-slider-thumb]:-mt-[4.5px] [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary',
+  '[&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-primary',
+].join(' ');
+
 interface VolumeControlProps {
   open: boolean;
   onOpen: () => void;
   /** The speaker button's own styling, so it sits with the buttons around it. */
   className: string;
   iconSize?: number;
+  /** Slider stays in the row. The default slides it over the buttons beside the speaker. */
+  inline?: boolean;
 }
 
 /**
@@ -66,13 +76,34 @@ function useVolumeWheel(onStep: () => void) {
   return ref;
 }
 
-export function VolumeControl({ open, onOpen, className, iconSize = 20 }: VolumeControlProps) {
+export function VolumeControl({ open, onOpen, className, iconSize = 20, inline = false }: VolumeControlProps) {
   const volume = usePlayer((s) => s.volume);
   const muted = usePlayer((s) => s.muted);
   const setVolume = usePlayer((s) => s.setVolume);
   const toggleMute = usePlayer((s) => s.toggleMute);
   const level = muted ? 0 : volume;
   const wheelRef = useVolumeWheel(onOpen);
+  const sliderStyle = { '--fill': `${level * 100}%` } as React.CSSProperties;
+  if (inline) {
+    return (
+      <span ref={wheelRef} className="flex items-center gap-1">
+        <button className={className} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted} onClick={toggleMute}>
+          <VolumeIcon level={level} size={iconSize} />
+        </button>
+        <input
+          className={`${inlineSlider} hidden @min-[800px]/bar:block`}
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={level}
+          aria-label="Volume"
+          style={sliderStyle}
+          onChange={(e) => setVolume(Number(e.currentTarget.value))}
+        />
+      </span>
+    );
+  }
   return (
     <span ref={wheelRef}>
       <input
@@ -85,7 +116,7 @@ export function VolumeControl({ open, onOpen, className, iconSize = 20 }: Volume
         value={level}
         aria-label="Volume"
         tabIndex={open ? 0 : -1}
-        style={{ '--fill': `${level * 100}%` } as React.CSSProperties}
+        style={sliderStyle}
         onChange={(e) => setVolume(Number(e.currentTarget.value))}
       />
       <button

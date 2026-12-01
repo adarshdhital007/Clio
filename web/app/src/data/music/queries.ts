@@ -209,6 +209,33 @@ export function useLikeStatus(videoId: string | null) {
   });
 }
 
+/** Favorite the song that's playing. No-op until YouTube Music is signed in. */
+export function toggleLiked(videoId: string): void {
+  if (!ytAuthSnapshot().signedIn) return;
+  const key = likeKey(videoId);
+  void (async () => {
+    let current = queryClient.getQueryData<LikeStatus>(key);
+    if (!current) {
+      try {
+        current = await fetchLikeStatus(videoId);
+      } catch {
+        return;
+      }
+      queryClient.setQueryData(key, current);
+    }
+    const liked = current !== 'LIKE';
+    queryClient.setQueryData<LikeStatus>(key, liked ? 'LIKE' : 'INDIFFERENT');
+    try {
+      await setTrackLiked(videoId, liked);
+      void queryClient.invalidateQueries({ queryKey: ['music', 'library', 'songs'] });
+      void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', LIKED_MUSIC_PLAYLIST] });
+      void queryClient.invalidateQueries({ queryKey: ['music', 'playlist', `VL${LIKED_MUSIC_PLAYLIST}`] });
+    } catch {
+      queryClient.setQueryData(key, current);
+    }
+  })();
+}
+
 /** Like or unlike, shown at once and put back if YouTube refuses. */
 export function useSetLiked() {
   return useMutation({

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
+import { useDebugLog } from '@/listening/debugMode';
 import { useTrackLog } from '@/playback/trackLog';
 import { usePlayer } from '@/state/player';
 
@@ -55,6 +56,8 @@ export default function DebugPage() {
   const clear = useTrackLog((s) => s.clear);
   const playVideo = usePlayer((s) => s.playVideo);
   const nowPlaying = usePlayer((s) => s.nowPlaying);
+  const payloads = useDebugLog((s) => s.entries);
+  const clearPayloads = useDebugLog((s) => s.clear);
 
   const shown = useMemo(
     () =>
@@ -88,6 +91,24 @@ export default function DebugPage() {
           </button>
         </form>
         {nowPlaying?.streamInfo && <p className="mt-2 type-callout text-secondary">{nowPlaying.streamInfo}</p>}
+
+        <div className="flex items-baseline justify-between">
+          <h2 className={sectionHeader}>Play count payloads</h2>
+          <button className="type-body text-key" onClick={clearPayloads}>
+            Clear
+          </button>
+        </div>
+        <ol className="max-h-[420px] overflow-auto rounded-[10px] bg-quinary px-3 py-2.5 [font:400_12px/18px_ui-monospace,Menlo,Consolas,monospace]">
+          {payloads.length === 0 && <li className="text-tertiary">No payloads yet.</li>}
+          {payloads.map((entry) => (
+            <li key={entry.id} className="border-b border-white/8 py-2 last:border-0">
+              <div className="text-tertiary">
+                {new Date(entry.at).toLocaleTimeString()} · {entry.status ?? 'failed'} · {entry.url}
+              </div>
+              <pre className="mt-1 whitespace-pre-wrap text-primary">{JSON.stringify({ payload: entry.payload, response: entry.response }, null, 2)}</pre>
+            </li>
+          ))}
+        </ol>
 
         <h2 className={sectionHeader}>Test tracks</h2>
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-x-5 gap-y-0.5">

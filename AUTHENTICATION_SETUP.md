@@ -83,7 +83,6 @@ git push -u origin main
    ```
    VITE_AUTH_USERNAME = your_username
    VITE_AUTH_PASSWORD = your_password
-   VITE_PARTY_SERVER_URL = (required for Listen Together)
    ```
 4. Apply to: Production, Preview, Development
 5. Deploy
@@ -100,7 +99,6 @@ Add in Cloudflare Pages Settings:
 ```
 VITE_AUTH_USERNAME = your_username
 VITE_AUTH_PASSWORD = your_password
-VITE_PARTY_SERVER_URL = (required)
 ```
 
 ## File Structure

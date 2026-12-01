@@ -1,4 +1,4 @@
-import { ChevronRight, Users } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { lazy, Suspense, useState, type ComponentType, type ReactNode } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { SiApplemusic, SiDiscord, SiSpotify, SiYoutubemusic } from 'react-icons/si';
@@ -7,7 +7,8 @@ import { PrefetchLink } from '@/components/PrefetchLink';
 import { useDiscord } from '@/extension/useDiscord';
 import { useExtension } from '@/extension/useExtension';
 import { useYtAuth } from '@/extension/useYtAuth';
-import { useParty } from '@/party/useParty';
+import { useDebugMode } from '@/listening/debugMode';
+import { useShortcuts } from '@/shell/shortcutOpen';
 import { usePortfolioSyncSettings } from '@/listening/portfolioSyncSettings';
 import { useHistorySettings } from '@/playback/historyReporting';
 import { Select } from '@/components/Select';
@@ -51,14 +52,12 @@ function youtubeText(auth: ReturnType<typeof useYtAuth>): string {
 }
 
 /**
- * Settings (SettingsSheet on the phone): the account and its integrations,
- * Listen Together, playback and lyrics, in the same grouped rows.
+ * Playback and lyrics, in the same grouped rows.
  */
 export default function SettingsPage() {
   const extension = useExtension();
   const yt = useYtAuth();
   const discord = useDiscord();
-  const party = useParty();
   const autoplay = usePlayer((s) => s.autoplay);
   const crossfadeSec = usePlayer((s) => s.crossfadeSec);
   const automix = usePlayer((s) => s.automix);
@@ -68,6 +67,8 @@ export default function SettingsPage() {
   const setShareHistory = useHistorySettings((s) => s.setShare);
   const saveListeningStats = usePortfolioSyncSettings((s) => s.enabled);
   const setSaveListeningStats = usePortfolioSyncSettings((s) => s.setEnabled);
+  const debugMode = useDebugMode((s) => s.enabled);
+  const setDebugMode = useDebugMode((s) => s.setEnabled);
   const { setAutoplay, setCrossfade, setAutomix, setAutomixBars, setShowNerdStats } = usePlayer.getState();
   const [lyrics, setLyrics] = useState(false);
   const present = extension.state === 'present';
@@ -137,16 +138,6 @@ export default function SettingsPage() {
         </section>
         <p className={settingsUi.footer}>From Apple Music’s public pages. No Apple Music account or sign-in needed.</p>
 
-        <h2 className={settingsUi.sectionHeader}>Listen Together</h2>
-        <section className={settingsUi.group}>
-          <LinkRow
-            to="/settings/listen-together"
-            icon={<Glyph Icon={Users} color="#fa2d48" />}
-            title="Listen Together"
-            value={party.code ? `In party ${party.code}` : 'Listen in sync with friends'}
-          />
-        </section>
-
         <h2 className={settingsUi.sectionHeader}>Playback</h2>
         <section className={settingsUi.group}>
           <Toggle
@@ -184,6 +175,17 @@ export default function SettingsPage() {
             checked={showNerdStats}
             onChange={setShowNerdStats}
           />
+          <Toggle
+            label="Debug mode"
+            detail="Play counts are still sent, but to /api/play-counts/debug. Listening history and the portfolio are not written."
+            checked={debugMode}
+            onChange={setDebugMode}
+          />
+          <button className={`${settingsUi.integrationPlain} ${settingsUi.linkRow}`} onClick={() => useShortcuts.getState().setOpen(true)}>
+            <span className={settingsUi.integrationName}>Keyboard shortcuts</span>
+            <span className={settingsUi.value}>?</span>
+          </button>
+          {debugMode && <LinkRow to="/debug" title="Debug log" value="Payloads" />}
         </section>
         {automix && (
           <p className={settingsUi.footer}>

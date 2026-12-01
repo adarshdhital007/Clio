@@ -28,6 +28,28 @@ export function playCountsHealthResponse() {
 }
 
 /**
+ * Same request shape as increment, with no store write and no blob upload.
+ * @param {unknown} body
+ * @returns {{ status: number, headers: Record<string, string>, body: string }}
+ */
+export function playCountsDebugResponse(body) {
+  const payload = body && typeof body === 'object' ? body : {};
+  const headers = { 'Content-Type': 'application/json; charset=utf-8' };
+  if (!String(payload.trackId || '').trim()) {
+    return {
+      status: 400,
+      headers,
+      body: JSON.stringify({ ok: false, debug: true, stored: false, error: 'trackId is required', payload }),
+    };
+  }
+  return {
+    status: 200,
+    headers,
+    body: JSON.stringify({ ok: true, debug: true, stored: false, payload }),
+  };
+}
+
+/**
  * @param {unknown} body
  * @returns {Promise<{
  *   status: number,

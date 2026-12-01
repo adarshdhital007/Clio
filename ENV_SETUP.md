@@ -20,7 +20,6 @@ VERCEL_BLOB_PUBLIC_URL=
 ```bash
 PLAY_COUNTS_DIR=
 PLAY_COUNTS_URL=
-VITE_PARTY_SERVER_URL=
 VITE_EXTENSION_ID_CHROMIUM=
 ```
 
@@ -43,7 +42,6 @@ VITE_EXTENSION_ID_CHROMIUM=
 2. Add:
    - `VITE_AUTH_USERNAME` = your_username
    - `VITE_AUTH_PASSWORD` = your_password
-   - `VITE_PARTY_SERVER_URL` = your_party_server
 3. Apply to Production, Preview, and Development
 
 ### Cloudflare Pages

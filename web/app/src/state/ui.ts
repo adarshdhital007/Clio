@@ -6,13 +6,12 @@ const BANNER_KEY = 'clio:install-banner-dismissed';
 const SIDE_WIDTH_KEY = 'clio:side-panel-width';
 const FULL_LYRICS_WIDTH_KEY = 'clio:full-lyrics-width';
 const SIDEBAR_COLLAPSED_KEY = 'clio:sidebar-collapsed';
+const SIDE_PANEL_KEY = 'clio:side-panel';
 
-const SIDE_WIDTH_MIN = 260;
+const SIDE_WIDTH_MIN = 400;
 const SIDE_WIDTH_MAX = 560;
-const SIDE_WIDTH_DEFAULT = 300;
-const FULL_LYRICS_WIDTH_MIN = 280;
+const FULL_LYRICS_WIDTH_MIN = 600;
 const FULL_LYRICS_WIDTH_MAX = 720;
-const FULL_LYRICS_WIDTH_DEFAULT = 480;
 
 function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n));
@@ -59,17 +58,35 @@ interface UiState {
   dismissInstallBanner: () => void;
 }
 
+function loadSidePanel(): SidePanel {
+  const saved = localStorage.getItem(SIDE_PANEL_KEY);
+  return saved === 'lyrics' || saved === 'up-next' ? saved : null;
+}
+
+function rememberSidePanel(panel: SidePanel) {
+  if (panel) localStorage.setItem(SIDE_PANEL_KEY, panel);
+  else localStorage.removeItem(SIDE_PANEL_KEY);
+}
+
 export const useUi = create<UiState>()((set) => ({
-  sidePanel: null,
-  toggleSidePanel: (panel) => set((s) => ({ sidePanel: s.sidePanel === panel ? null : panel })),
-  closeSidePanel: () => set({ sidePanel: null }),
-  sidePanelWidth: loadWidth(SIDE_WIDTH_KEY, SIDE_WIDTH_DEFAULT, SIDE_WIDTH_MIN, SIDE_WIDTH_MAX),
+  sidePanel: loadSidePanel(),
+  toggleSidePanel: (panel) =>
+    set((s) => {
+      const sidePanel = s.sidePanel === panel ? null : panel;
+      rememberSidePanel(sidePanel);
+      return { sidePanel };
+    }),
+  closeSidePanel: () => {
+    rememberSidePanel(null);
+    set({ sidePanel: null });
+  },
+  sidePanelWidth: loadWidth(SIDE_WIDTH_KEY, SIDE_WIDTH_MIN, SIDE_WIDTH_MIN, SIDE_WIDTH_MAX),
   setSidePanelWidth: (width) => {
     const sidePanelWidth = clamp(width, SIDE_WIDTH_MIN, SIDE_WIDTH_MAX);
     localStorage.setItem(SIDE_WIDTH_KEY, String(sidePanelWidth));
     set({ sidePanelWidth });
   },
-  fullLyricsWidth: loadWidth(FULL_LYRICS_WIDTH_KEY, FULL_LYRICS_WIDTH_DEFAULT, FULL_LYRICS_WIDTH_MIN, FULL_LYRICS_WIDTH_MAX),
+  fullLyricsWidth: loadWidth(FULL_LYRICS_WIDTH_KEY, FULL_LYRICS_WIDTH_MIN, FULL_LYRICS_WIDTH_MIN, FULL_LYRICS_WIDTH_MAX),
   setFullLyricsWidth: (width) => {
     const fullLyricsWidth = clamp(width, FULL_LYRICS_WIDTH_MIN, FULL_LYRICS_WIDTH_MAX);
     localStorage.setItem(FULL_LYRICS_WIDTH_KEY, String(fullLyricsWidth));

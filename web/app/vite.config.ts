@@ -18,25 +18,6 @@ function devExtensionId(): string {
   }
 }
 
-// Listen Together: set VITE_PARTY_SERVER_URL in env when you run a party server.
-// Uncomment requirePartyServer below to fail production builds without it.
-// function partyServerUrl(mode: string): string {
-//   const appDir = fileURLToPath(new URL('.', import.meta.url));
-//   const appEnv = loadEnv(mode, appDir, 'VITE_');
-//   return (
-//     process.env.VITE_PARTY_SERVER_URL?.trim() ||
-//     appEnv.VITE_PARTY_SERVER_URL?.trim() ||
-//     ''
-//   );
-// }
-// function requirePartyServer(mode: string): void {
-//   if (!partyServerUrl(mode)) {
-//     throw new Error(
-//       'VITE_PARTY_SERVER_URL is not set (root .env, app/.env.local, or Vercel project environment variables).',
-//     );
-//   }
-// }
-
 const PLAY_COUNTS_ENV_KEYS = [
   'BLOB_READ_WRITE_TOKEN',
   'VERCEL_BLOB_PUBLIC_URL',
@@ -52,7 +33,7 @@ const AUTH_ENV_KEYS = [
   'VITE_AUTH_PASSWORD',
 ] as const;
 
-const ROOT_VITE_KEYS = ['VITE_PARTY_SERVER_URL', 'VITE_SITE_ORIGIN'] as const;
+const ROOT_VITE_KEYS = ['VITE_SITE_ORIGIN'] as const;
 
 /** Play counts + Blob + Auth + build-time Vite vars: reads from root .env */
 function applyRootEnv(mode: string): void {

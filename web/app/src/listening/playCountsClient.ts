@@ -1,3 +1,5 @@
+import { useDebugLog } from './debugMode';
+
 interface PlayCountPayload {
   trackId: string;
   title: string;
@@ -44,35 +46,50 @@ class PlayCountsClient {
     return this.probePromise;
   }
 
-  async increment(payload: PlayCountPayload): Promise<boolean> {
-    if (this.available === false) return false;
+  async increment(payload: PlayCountPayload, debug = false): Promise<boolean> {
+    if (!debug && this.available === false) return false;
+    const url = this.endpoint(debug ? '/debug' : '/increment');
 
     try {
-      const response = await fetch(this.endpoint('/increment'), {
+      const response = await fetch(url, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
         keepalive: true,
       });
+      const text = await response.text();
+      let data: PlayCountResponse | string = text;
+      try {
+        data = text ? (JSON.parse(text) as PlayCountResponse) : { ok: false };
+      } catch {
+        data = text;
+      }
+      if (debug) {
+        console.info('[clio:debug]', url, payload, response.status, data);
+        useDebugLog.getState().push({ url, payload, status: response.status, response: data });
+      }
 
       if (!response.ok) {
         if (response.status === 400) {
-          console.error('[play-counts] invalid payload:', await response.text());
+          console.error('[play-counts] invalid payload:', text);
           return false;
         }
-        this.available = false;
+        if (!debug) this.available = false;
         return false;
       }
 
-      const data = (await response.json()) as PlayCountResponse;
-      if (data.ok) {
+      if (typeof data === 'object' && data.ok) {
         this.available = true;
         return true;
       }
       return false;
     } catch (error) {
-      this.available = false;
+      if (debug) {
+        useDebugLog.getState().push({ url, payload, status: null, response: String(error) });
+      } else {
+        this.available = false;
+      }
       console.error('[play-counts] network error:', error);
       return false;
     }

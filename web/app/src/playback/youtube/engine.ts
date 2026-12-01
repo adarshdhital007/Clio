@@ -42,8 +42,8 @@ export interface StreamStats {
   bitrateKbps: number | null;
   sampleRateHz: number | null;
   channels: number | null;
-  /** "direct" (googlevideo URLs, by range) or "SABR". */
-  mode: 'direct' | 'SABR';
+  /** "direct" (googlevideo URLs, by range), "SABR", or "live" (YouTube's own manifest). */
+  mode: 'direct' | 'SABR' | 'live';
 }
 
 /** A music video's picture: a video-only DASH manifest over the same response's direct URLs. */
@@ -229,14 +229,18 @@ export class YouTubeEngine {
     this.current = { videoId, client, signed };
     this.direct = null;
 
-    const direct = hasDirectAudio(info);
-    const manifest = direct ? await this.directManifest(resolved) : await this.sabrManifest(player, resolved);
-    this.checkCurrent(generation);
-    const mode = direct ? 'direct' : 'SABR';
-
-    await timed(`${client} ${mode} load`, videoId, () =>
-      player.load(`data:application/dash+xml;base64,${btoa(manifest)}`, startSec, 'application/dash+xml'),
-    );
+    const live = liveManifests(info);
+    const direct = live.length === 0 && hasDirectAudio(info);
+    const mode = live.length ? 'live' : direct ? 'direct' : 'SABR';
+    if (live.length) {
+      await this.loadLive(player, live, generation, client, videoId);
+    } else {
+      const manifest = direct ? await this.directManifest(resolved) : await this.sabrManifest(player, resolved);
+      this.checkCurrent(generation);
+      await timed(`${client} ${mode} load`, videoId, () =>
+        player.load(`data:application/dash+xml;base64,${btoa(manifest)}`, startSec, 'application/dash+xml'),
+      );
+    }
     this.checkCurrent(generation);
     const selected = this.selectAudio(player);
     const format = `${selected.label} ${mode}`;
@@ -267,6 +271,33 @@ export class YouTubeEngine {
       stream: { ...selected.stats, mode },
       loudnessDb: info.player_config?.audio_config?.loudness_db ?? null,
     };
+  }
+
+  /**
+   * Live video (a station) has no per-format URLs to turn into a manifest.
+   * YouTube.js refuses to build one. Play the DASH or HLS URL from the response,
+   * at the live edge rather than at a saved position.
+   */
+  private async loadLive(
+    player: shaka.Player,
+    manifests: { url: string; mime: string }[],
+    generation: number,
+    client: PlayerClientName,
+    videoId: string,
+  ): Promise<void> {
+    let last: unknown = null;
+    for (const manifest of manifests) {
+      this.checkCurrent(generation);
+      try {
+        await player.unload();
+        await timed(`${client} live load`, videoId, () => player.load(manifest.url, null, manifest.mime));
+        return;
+      } catch (error) {
+        last = error;
+        trackLog.w(`live manifest failed: ${describe(error)}`, videoId);
+      }
+    }
+    throw last instanceof Error ? last : new Error('No live manifest could be loaded');
   }
 
   /**
@@ -482,6 +513,16 @@ function codecName(codec: string | null): string | null {
   if (codec.startsWith('ec-3')) return 'E-AC-3';
   if (codec.startsWith('ac-3')) return 'AC-3';
   return codec.toUpperCase();
+}
+
+/** YouTube's own live manifests. DASH first: Shaka plays it in every browser that has MSE. */
+function liveManifests(info: YT.VideoInfo): { url: string; mime: string }[] {
+  if (!info.basic_info.is_live) return [];
+  const streaming = info.streaming_data;
+  const manifests: { url: string; mime: string }[] = [];
+  if (streaming?.dash_manifest_url) manifests.push({ url: streaming.dash_manifest_url, mime: 'application/dash+xml' });
+  if (streaming?.hls_manifest_url) manifests.push({ url: streaming.hls_manifest_url, mime: 'application/vnd.apple.mpegurl' });
+  return manifests;
 }
 
 /** Whether the response carries audio URLs to fetch directly (VISIONOS does; the web clients only offer SABR). */

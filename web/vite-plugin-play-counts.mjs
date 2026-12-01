@@ -1,9 +1,25 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { playCountsDebugResponse } from './server/play-counts-api.mjs';
 import { incrementPlayCount, readTextExport, readJsonExport } from './server/play-counts-store.mjs';
 import { scheduleVercelBlobSync } from './server/play-counts-vercel-blob.mjs';
 
 const webRoot = path.dirname(fileURLToPath(import.meta.url));
+
+function readJsonBody(req, done) {
+  let body = '';
+  req.on('data', (chunk) => {
+    body += chunk;
+    if (body.length > 64_000) req.destroy();
+  });
+  req.on('end', () => {
+    try {
+      done(null, body ? JSON.parse(body) : {});
+    } catch (error) {
+      done(error instanceof Error ? error : new Error('Invalid JSON body'));
+    }
+  });
+}
 
 export default function playCountsPlugin() {
   const dataDir =
@@ -48,6 +64,22 @@ export default function playCountsPlugin() {
         res.statusCode = 500;
         res.end(JSON.stringify({ ok: false, error: error.message }));
       }
+      return;
+    }
+
+    if (url === '/api/play-counts/debug' && req.method === 'POST') {
+      readJsonBody(req, (error, payload) => {
+        if (error) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, debug: true, stored: false, error: error.message }));
+          return;
+        }
+        const result = playCountsDebugResponse(payload);
+        res.statusCode = result.status;
+        for (const [key, value] of Object.entries(result.headers ?? {})) res.setHeader(key, value);
+        res.end(result.body);
+      });
       return;
     }
 

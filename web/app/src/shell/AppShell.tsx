@@ -1,15 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { resumeSession } from '@/party/listenTogether';
-import { startPartySync } from '@/party/partySync';
 import { useDiscordPresence } from '@/playback/discordPresence';
 import { startHistoryReporting } from '@/playback/historyReporting';
-import { startLivePresence } from '@/playback/livePresence';
+import { rememberPlayback } from '@/playback/rememberPlayback';
 import { Outlet } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { config } from '@/config';
 import { useExtension } from '@/extension/useExtension';
 import { isMobileBrowser } from '@/lib/platform';
 import { useUi } from '@/state/ui';
+import { ShortcutDialog } from './ShortcutDialog';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { Banner, bannerButtonClass } from './Banner';
 import { MobileTopBar } from './MobileTopBar';
@@ -23,21 +22,15 @@ const mobile = isMobileBrowser();
 const FullScreenPlayer = lazy(() => import('./FullScreenPlayer').then((m) => ({ default: m.FullScreenPlayer })));
 
 /**
- * The app frame (report §1): glass sidebar, the scrolling page, the floating
- * player pill, the side panel, and the bottom band when there is one.
+ * The app frame: glass sidebar, the scrolling page, the player,
+ * the side panel, and the bottom band when there is one.
  */
 export function AppShell() {
   useKeyboardShortcuts();
   useDiscordPresence();
-  // Listen Together: pick a party back up after a reload, and keep the player in step with it.
-  useEffect(() => {
-    resumeSession();
-    return startPartySync();
-  }, []);
   // Plays into the account's YouTube Music history (Settings › Share Listening Activity).
   useEffect(() => startHistoryReporting(), []);
-  // Counts this tab in the "listening now" figure beside the phone and PC apps.
-  useEffect(() => startLivePresence(), []);
+  useEffect(() => rememberPlayback(), []);
   const extension = useExtension();
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
@@ -96,6 +89,7 @@ export function AppShell() {
           <FullScreenPlayer />
         </Suspense>
       )}
+      <ShortcutDialog />
     </div>
   );
 }

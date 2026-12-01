@@ -8,6 +8,7 @@ import { PrefetchLink } from '@/components/PrefetchLink';
 import { artistCredits, creditSegments } from '@/lib/artistCredits';
 import { sizedArtwork } from '@/lib/artwork';
 import type { Track } from '@/data/music/types';
+import { continueRemembered, formatResumeTime, useRememberedPlayback } from '@/playback/rememberPlayback';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { useHasVideo } from '@/state/video';
@@ -103,6 +104,32 @@ export function Lcd() {
     return entry && entry.videoId === s.nowPlaying?.videoId ? entry : null;
   });
   const video = useHasVideo(nowPlaying?.videoId);
+  const remembered = useRememberedPlayback();
+
+  if (!nowPlaying && remembered) {
+    const track = remembered.queue[remembered.index]?.track;
+    if (!track) return null;
+    const artist = track.artists.map((a) => a.name).filter(Boolean).join(', ');
+    return (
+      <button
+        className="grid h-full w-full grid-cols-[34px_minmax(0,1fr)] items-center gap-x-2 text-start"
+        onClick={() => continueRemembered(remembered)}
+      >
+        <span className="block size-[34px] overflow-hidden rounded-[6px] bg-joe">
+          {track.thumbnail && (
+            <img src={sizedArtwork(track.thumbnail, 34)} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
+          )}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate type-body-emphasized text-primary">{track.title}</span>
+          <span className="truncate type-callout-medium text-secondary">
+            Continue from {formatResumeTime(remembered.positionSec)}
+            {artist ? ` · ${artist}` : ''}
+          </span>
+        </span>
+      </button>
+    );
+  }
 
   if (!nowPlaying) return null;
 

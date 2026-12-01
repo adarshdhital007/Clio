@@ -1,4 +1,5 @@
 import http from 'http';
+import { playCountsDebugResponse } from './play-counts-api.mjs';
 import { incrementPlayCount, readTextExport, readJsonExport } from './play-counts-store.mjs';
 import {
   flushVercelBlobSync,
@@ -69,6 +70,28 @@ export function createPlayCountsServer(dataDir) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ ok: false, error: error.message }));
         });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/debug') {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 64_000) req.destroy();
+      });
+      req.on('end', () => {
+        let payload = {};
+        try {
+          payload = body ? JSON.parse(body) : {};
+        } catch (error) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, debug: true, stored: false, error: error.message }));
+          return;
+        }
+        const result = playCountsDebugResponse(payload);
+        res.writeHead(result.status, result.headers);
+        res.end(result.body);
+      });
       return;
     }
 

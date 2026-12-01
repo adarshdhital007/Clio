@@ -1,9 +1,9 @@
-import { party, useParty } from '@/party/listenTogether';
 import { Infinity as InfinityIcon, MoreHorizontal, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { Artwork } from '@/components/music/Artwork';
 import { formatDuration } from '@/components/music/links';
+import { TrackAccountActions } from '@/components/music/TrackMenu';
 import { autoplaySectionStart, upcomingUserQueueIndices, type QueueEntry } from '@/playback/queue/timeline';
 import { CROSSFADE_CHOICES, usePlayer } from '@/state/player';
 
@@ -26,9 +26,9 @@ function Row({
   dragging: boolean;
 }) {
   const { jumpTo, removeAt, playNext } = usePlayer.getState();
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; point?: { x: number; y: number } } | null>(null);
   const [over, setOver] = useState(false);
-  const close = useCallback(() => setAnchor(null), []);
+  const close = useCallback(() => setMenu(null), []);
   const { track } = entry;
 
   return (
@@ -52,6 +52,10 @@ function Row({
         onDropAt(at);
       }}
       onDoubleClick={() => jumpTo(at)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setMenu({ anchor: event.currentTarget, point: { x: event.clientX, y: event.clientY } });
+      }}
     >
       <div className="relative size-10">
         <Artwork src={track.thumbnail} displayWidth={40} radius="var(--radius-artwork-small)" />
@@ -74,28 +78,33 @@ function Row({
           className="absolute inset-y-0 right-0 my-auto hidden size-7 place-items-center rounded-full text-key group-hover/row:grid data-open:grid"
           aria-label={`More options for ${track.title}`}
           aria-haspopup="menu"
-          data-open={anchor !== null || undefined}
-          onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+          data-open={menu !== null || undefined}
+          onClick={(e) => {
+            e.stopPropagation();
+            setMenu((current) => (current && !current.point ? null : { anchor: e.currentTarget }));
+          }}
         >
           <MoreHorizontal size={16} />
         </button>
       </div>
-      {anchor && (
-        <Menu anchor={anchor} onClose={close} label={track.title}>
-          <MenuItem onSelect={() => (close(), jumpTo(at))}>Play Now</MenuItem>
-          <MenuItem
-            onSelect={() => {
-              close();
-              removeAt(at);
-              playNext([track], entry.source);
-            }}
-          >
-            Play Next
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem destructive onSelect={() => (close(), removeAt(at))}>
-            Remove from Up Next
-          </MenuItem>
+      {menu && (
+        <Menu anchor={menu.anchor} point={menu.point} onClose={close} label={track.title}>
+          <TrackAccountActions track={track} onClose={close}>
+            <MenuItem onSelect={() => (close(), jumpTo(at))}>Play Now</MenuItem>
+            <MenuItem
+              onSelect={() => {
+                close();
+                removeAt(at);
+                playNext([track], entry.source);
+              }}
+            >
+              Play Next
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem destructive onSelect={() => (close(), removeAt(at))}>
+              Remove from Up Next
+            </MenuItem>
+          </TrackAccountActions>
         </Menu>
       )}
     </li>
@@ -106,11 +115,7 @@ function Row({
 export function UpNext() {
   const queue = usePlayer((s) => s.queue);
   const index = usePlayer((s) => s.index);
-  const localAutoplay = usePlayer((s) => s.autoplay);
-  // In a party AutoPlay is the party's setting (Autoplay.autoplayEnabledFor).
-  const inParty = useParty((s) => !!s.code);
-  const partyAutoplay = useParty((s) => s.playback.autoplayEnabled);
-  const autoplay = inParty ? partyAutoplay : localAutoplay;
+  const autoplay = usePlayer((s) => s.autoplay);
   const repeat = usePlayer((s) => s.repeat);
   const crossfadeSec = usePlayer((s) => s.crossfadeSec);
   const automix = usePlayer((s) => s.automix);
@@ -156,7 +161,7 @@ export function UpNext() {
           aria-label="AutoPlay"
           title="AutoPlay: keep playing similar music when the queue ends"
           aria-pressed={autoplay}
-          onClick={() => (inParty ? party.setAutoplay(!autoplay) : setAutoplay(!autoplay))}
+          onClick={() => setAutoplay(!autoplay)}
         >
           <InfinityIcon size={16} strokeWidth={2.4} />
         </button>

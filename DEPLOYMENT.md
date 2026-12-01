@@ -71,7 +71,6 @@ The authentication system includes:
 4. Environment variables:
    - Add `VITE_AUTH_USERNAME`
    - Add `VITE_AUTH_PASSWORD`
-   - Add `VITE_PARTY_SERVER_URL` (required)
 
 5. Deploy
 

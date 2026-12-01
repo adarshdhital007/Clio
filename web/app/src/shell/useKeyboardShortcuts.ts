@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { usePlayer } from '@/state/player';
-import { useUi } from '@/state/ui';
+import { toggleLiked } from '@/data/music/queries';
+import { getPlayhead, usePlayer } from '@/state/player';
+import { useUi, type SidePanel } from '@/state/ui';
+import { useShortcuts } from './shortcutOpen';
 
 /** Typing in a field shouldn't trigger the player. */
 function typing(target: EventTarget | null): boolean {
@@ -23,12 +25,29 @@ function focusSearch(navigate: ReturnType<typeof useNavigate>) {
   };
   attempt();
 }
+/** Lyrics and Up Next. In the full-screen player that column is local state. */
+function togglePanel(panel: Exclude<SidePanel, null>) {
+  const ui = useUi.getState();
+  if (ui.fullScreen) {
+    window.dispatchEvent(new CustomEvent('clio:fullscreen-panel', { detail: panel === 'lyrics' ? 'lyrics' : 'queue' }));
+    return;
+  }
+  ui.toggleSidePanel(panel);
+}
+
+function jumpFraction(digit: number) {
+  const player = usePlayer.getState();
+  const duration = player.nowPlaying?.durationSec ?? 0;
+  if (duration <= 0) return;
+  player.seek((digit / 10) * duration);
+}
 
 /**
- * The web player's shortcuts, which Clio matches (report §8): Space
- * play/pause; ⌘/Ctrl+→ / ← next/previous; ⌘/Ctrl+↑ / ↓ volume; ⌘/Ctrl+F or
- * "/" focuses search; ⌘/Ctrl+\ toggles the sidebar; Esc closes the
- * full-screen player, else the side panel.
+ * Space play/pause; ← / → seek 10s, with Shift 30s; 0–9 jump through the song;
+ * ⌘/Ctrl+→ / ← next/previous; ⌘/Ctrl+↑ / ↓ volume; M mute; S shuffle; R repeat;
+ * A AutoPlay; H favorite; L or ] lyrics; Q Up Next; F full screen; [ or
+ * ⌘/Ctrl+\ the sidebar; / or ⌘/Ctrl+F search; ? this list.
+ * the sidebar; Esc closes the full-screen player, else the side panel.
  */
 export function useKeyboardShortcuts() {
   const navigate = useNavigate();
@@ -37,6 +56,11 @@ export function useKeyboardShortcuts() {
       if (event.defaultPrevented || event.altKey) return;
       const player = usePlayer.getState();
       const command = event.metaKey || event.ctrlKey;
+      if (useShortcuts.getState().open) {
+        if (event.key === 'Escape') useShortcuts.getState().setOpen(false);
+        return;
+      }
+
 
       if (command && (event.key === 'f' || event.key === 'F')) {
         event.preventDefault();
@@ -59,6 +83,61 @@ export function useKeyboardShortcuts() {
       if (event.key === '/' && !command) {
         event.preventDefault();
         return focusSearch(navigate);
+      }
+      if (event.key === '?' && !command) {
+        event.preventDefault();
+        return useShortcuts.getState().setOpen(true);
+      }
+      if ((event.key === 'm' || event.key === 'M') && !command && !event.shiftKey) {
+        event.preventDefault();
+        return player.toggleMute();
+      }
+      if (event.key === '[' && !command) {
+        event.preventDefault();
+        return useUi.getState().toggleSidebarCollapsed();
+      }
+      if ((event.key === 'l' || event.key === 'L' || event.key === ']') && !command) {
+        event.preventDefault();
+        return togglePanel('lyrics');
+      }
+      if ((event.key === 'q' || event.key === 'Q') && !command) {
+        event.preventDefault();
+        return togglePanel('up-next');
+      }
+      if ((event.key === 'f' || event.key === 'F') && !command) {
+        event.preventDefault();
+        const ui = useUi.getState();
+        return ui.setFullScreen(!ui.fullScreen);
+      }
+      if ((event.key === 's' || event.key === 'S') && !command) {
+        event.preventDefault();
+        return player.toggleShuffle();
+      }
+      if ((event.key === 'r' || event.key === 'R') && !command) {
+        event.preventDefault();
+        return player.cycleRepeat();
+      }
+      if ((event.key === 'a' || event.key === 'A') && !command) {
+        event.preventDefault();
+        return player.setAutoplay(!player.autoplay);
+      }
+      if ((event.key === 'h' || event.key === 'H') && !command) {
+        const videoId = player.nowPlaying?.videoId;
+        if (!videoId) return;
+        event.preventDefault();
+        return toggleLiked(videoId);
+      }
+      if (!command && /^[0-9]$/.test(event.key) && !event.shiftKey) {
+        event.preventDefault();
+        return jumpFraction(Number(event.key));
+      }
+      if (!command && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+        const head = getPlayhead();
+        if (!head) return;
+        event.preventDefault();
+        const step = event.shiftKey ? 30 : 10;
+        player.seek(head.sec + (event.key === 'ArrowRight' ? step : -step));
+        return;
       }
       if (event.key === 'Escape') {
         const ui = useUi.getState();

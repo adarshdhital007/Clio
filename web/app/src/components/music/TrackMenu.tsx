@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, ListEnd, ListPlus, ListStart, MoreHorizontal, Moon, Star } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator, type MenuPlacement } from '@/components/Menu';
 import {
   useAddToPlaylist,
@@ -52,6 +52,32 @@ function PlaylistChoices({ videoId, onDone, onBack }: { videoId: string; onDone:
           {option.title}
         </MenuItem>
       ))}
+    </>
+  );
+}
+
+/**
+ * Favorite and Add to Playlist for a queued row. The playlist picker replaces
+ * the whole menu, including whatever queue actions sit in `children`.
+ */
+export function TrackAccountActions({
+  track,
+  onClose,
+  children,
+}: {
+  track: Track;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  const [playlists, setPlaylists] = useState(false);
+  const signedIn = useSignedIn();
+  if (playlists) {
+    return <PlaylistChoices videoId={track.videoId} onDone={onClose} onBack={() => setPlaylists(false)} />;
+  }
+  return (
+    <>
+      {children}
+      {signedIn && <AccountItems track={track} onClose={onClose} onPlaylists={() => setPlaylists(true)} />}
     </>
   );
 }
