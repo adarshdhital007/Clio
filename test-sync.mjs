@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Test if Vercel Blob sync works with current environment
+// Upload listening-history.json to Cloudflare R2.
 
 import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
@@ -19,12 +19,12 @@ envContent.split('\n').forEach(line => {
 });
 
 console.log('=== Environment Check ===');
-console.log('BLOB_READ_WRITE_TOKEN:', process.env.BLOB_READ_WRITE_TOKEN ? 'LOADED ✓' : 'MISSING ✗');
-console.log('Blob object path: listening-history.json (fixed)');
+console.log('R2_ACCESS_KEY_ID:', process.env.R2_ACCESS_KEY_ID ? 'LOADED' : 'MISSING');
+console.log('R2 bucket: music-store / listening-history.json');
 console.log('');
 
-if (!process.env.BLOB_READ_WRITE_TOKEN) {
-  console.error('✗ Token not loaded! Check .env file.');
+if (!process.env.R2_ACCESS_KEY_ID || !process.env.R2_SECRET_ACCESS_KEY) {
+  console.error('R2 credentials not loaded. Check .env.');
   process.exit(1);
 }
 
@@ -34,10 +34,10 @@ console.log('=== Testing Sync ===');
 const dataDir = resolve(__dirname, 'data/play-counts');
 
 try {
-  const { syncPlayCountsToVercelBlob } = await import('./web/server/play-counts-vercel-blob.mjs');
-  
-  console.log('Syncing to Vercel Blob...');
-  const result = await syncPlayCountsToVercelBlob(dataDir, { force: true });
+  const { syncPlayCountsToR2 } = await import('./web/server/play-counts-r2.mjs');
+
+  console.log('Syncing to R2...');
+  const result = await syncPlayCountsToR2(dataDir, { force: true });
   
   if (result?.skipped) {
     console.log(`⚠ Skipped: ${result.reason}`);

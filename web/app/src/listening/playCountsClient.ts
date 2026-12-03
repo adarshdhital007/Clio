@@ -47,7 +47,6 @@ class PlayCountsClient {
   }
 
   async increment(payload: PlayCountPayload, debug = false): Promise<boolean> {
-    if (!debug && this.available === false) return false;
     const url = this.endpoint(debug ? '/debug' : '/increment');
 
     try {

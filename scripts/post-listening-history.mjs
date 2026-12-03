@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Upload data/play-counts/listening-history.json to Vercel Blob.
+// Upload data/play-counts/listening-history.json to Cloudflare R2.
 //   pnpm post-history
 
 import { readFileSync } from 'node:fs';
@@ -36,8 +36,8 @@ function loadEnv(file) {
 
 loadEnv(path.join(root, '.env'));
 
-if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
-  console.error('Missing BLOB_READ_WRITE_TOKEN in .env');
+if (!process.env.R2_ACCESS_KEY_ID?.trim() || !process.env.R2_SECRET_ACCESS_KEY?.trim()) {
+  console.error('Missing R2_ACCESS_KEY_ID or R2_SECRET_ACCESS_KEY in .env');
   process.exit(1);
 }
 
@@ -56,10 +56,10 @@ if (count === 0) {
   process.exit(1);
 }
 
-const { syncPlayCountsToVercelBlob } = await import('../web/server/play-counts-vercel-blob.mjs');
+const { syncPlayCountsToR2 } = await import('../web/server/play-counts-r2.mjs');
 
 try {
-  const result = await syncPlayCountsToVercelBlob(dataDir, { force: true });
+  const result = await syncPlayCountsToR2(dataDir, { force: true });
   if (!result?.url) {
     console.error(result?.reason ? `Upload skipped: ${result.reason}` : 'Upload failed');
     process.exit(1);

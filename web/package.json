@@ -18,7 +18,7 @@
     "play-counts:up": "docker compose --project-directory ../docker up -d --build",
     "play-counts:down": "docker compose --project-directory ../docker down"
   },
-  "devDependencies": {
-    "@vercel/blob": "^2.9.0"
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.956.0"
   }
 }

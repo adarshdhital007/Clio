@@ -2,7 +2,6 @@ import type { Track } from '@/data/music/types';
 import { sizedArtwork } from '@/lib/artwork';
 import { useDebugMode } from './debugMode';
 import { PlayCountsClient } from './playCountsClient';
-import { usePortfolioSyncSettings } from './portfolioSyncSettings';
 
 // Always use local Vite plugin API (no external Docker service)
 const apiBase = '/api/play-counts';
@@ -57,9 +56,6 @@ function commitPlayCount(track: Track): void {
   if (pending?.videoId === track.videoId) pending = null;
 
   const debug = useDebugMode.getState().enabled;
-  // Stealth: skip the history write. Debug mode still posts, but not to /increment.
-  if (!debug && !usePortfolioSyncSettings.getState().enabled) return;
-
   const imageUrl = track.thumbnail ? sizedArtwork(track.thumbnail, 320) : undefined;
 
   const payload = {

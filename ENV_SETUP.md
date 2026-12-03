@@ -10,11 +10,14 @@ VITE_AUTH_USERNAME=admin
 VITE_AUTH_PASSWORD=your_secure_password_here
 ```
 
-### Vercel Blob Storage
+### Cloudflare R2
 ```bash
-BLOB_READ_WRITE_TOKEN=your_token
-VERCEL_BLOB_PUBLIC_URL=
+R2_ENDPOINT=https://4a3a73521243e566e0b9ba0135f51926.r2.cloudflarestorage.com
+R2_BUCKET=music-store
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
 ```
+The object is `listening-history.json`. The portfolio reads it with the same keys. Set them on Vercel too.
 
 ### Other Variables (Optional)
 ```bash

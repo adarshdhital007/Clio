@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@vercel/blob": "^2.9.0"
+    "@aws-sdk/client-s3": "^3.956.0"
   }
 }

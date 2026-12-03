@@ -19,8 +19,10 @@ function devExtensionId(): string {
 }
 
 const PLAY_COUNTS_ENV_KEYS = [
-  'BLOB_READ_WRITE_TOKEN',
-  'VERCEL_BLOB_PUBLIC_URL',
+  'R2_ENDPOINT',
+  'R2_BUCKET',
+  'R2_ACCESS_KEY_ID',
+  'R2_SECRET_ACCESS_KEY',
   'PLAY_COUNTS_DIR',
   'PLAY_COUNTS_URL',
 ] as const;

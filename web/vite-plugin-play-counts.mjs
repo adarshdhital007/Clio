@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playCountsDebugResponse } from './server/play-counts-api.mjs';
 import { incrementPlayCount, readTextExport, readJsonExport } from './server/play-counts-store.mjs';
-import { scheduleVercelBlobSync } from './server/play-counts-vercel-blob.mjs';
+import { flushR2Sync, hydrateStoreFromR2, isR2Enabled } from './server/play-counts-r2.mjs';
 
 const webRoot = path.dirname(fileURLToPath(import.meta.url));
 
@@ -26,10 +26,9 @@ export default function playCountsPlugin() {
     process.env.PLAY_COUNTS_DIR?.trim() || path.resolve(webRoot, '../data/play-counts');
   
   // Debug: check if token is loaded
-  const hasToken = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
   console.log('[play-counts] Plugin initialized');
   console.log('[play-counts] Data dir:', dataDir);
-  console.log('[play-counts] Vercel Blob token:', hasToken ? 'LOADED ✓' : 'MISSING ✗');
+  console.log('[play-counts] R2:', isR2Enabled() ? 'LOADED' : 'MISSING');
 
   const handler = async (req, res, next) => {
     const url = req.url?.split('?')[0] || '';
@@ -95,11 +94,13 @@ export default function playCountsPlugin() {
         req.destroy();
       }
     });
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const payload = body ? JSON.parse(body) : {};
+        await hydrateStoreFromR2(dataDir);
         const result = incrementPlayCount(dataDir, payload);
-        scheduleVercelBlobSync(dataDir);
+        await flushR2Sync(dataDir, { force: true });
+        console.log(`[play-counts] increment ${payload.trackId} -> ${result.plays}`);
         res.setHeader('Content-Type', 'application/json');
         res.statusCode = 200;
         res.end(JSON.stringify({ ok: true, ...result }));

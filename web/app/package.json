@@ -10,7 +10,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0",
+    "@aws-sdk/client-s3": "^3.956.0",
     "@vercel/functions": "^2.2.12",
     "@clio/shared": "workspace:*",
     "@tanstack/react-query": "^5.104.3",

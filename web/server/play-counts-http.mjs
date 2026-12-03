@@ -1,11 +1,7 @@
 import http from 'http';
 import { playCountsDebugResponse } from './play-counts-api.mjs';
 import { incrementPlayCount, readTextExport, readJsonExport } from './play-counts-store.mjs';
-import {
-  flushVercelBlobSync,
-  getVercelBlobPublicUrl,
-  scheduleVercelBlobSync,
-} from './play-counts-vercel-blob.mjs';
+import { flushR2Sync, hydrateStoreFromR2, objectUrl } from './play-counts-r2.mjs';
 
 /**
  * @param {string} dataDir
@@ -49,20 +45,20 @@ export function createPlayCountsServer(dataDir) {
       res.end(
         JSON.stringify({
           ok: true,
-          publicUrl: getVercelBlobPublicUrl(dataDir),
+          objectUrl: objectUrl(),
         }),
       );
       return;
     }
 
     if (req.method === 'POST' && url.pathname === '/blob/sync') {
-      flushVercelBlobSync(dataDir, { force: true })
+      flushR2Sync(dataDir, { force: true })
         .then(() => {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(
             JSON.stringify({
               ok: true,
-              publicUrl: getVercelBlobPublicUrl(dataDir),
+              objectUrl: objectUrl(),
             }),
           );
         })
@@ -106,8 +102,9 @@ export function createPlayCountsServer(dataDir) {
       req.on('end', async () => {
         try {
           const payload = body ? JSON.parse(body) : {};
+          await hydrateStoreFromR2(dataDir);
           const result = incrementPlayCount(dataDir, payload);
-          await flushVercelBlobSync(dataDir, { force: true });
+          await flushR2Sync(dataDir, { force: true });
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ ok: true, ...result }));
         } catch (error) {
