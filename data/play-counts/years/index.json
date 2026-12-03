@@ -28,7 +28,7 @@
     },
     {
       "year": 2024,
-      "count": 1441,
+      "count": 1438,
       "file": "2024.json"
     },
     {
@@ -38,9 +38,9 @@
     },
     {
       "year": 2026,
-      "count": 7818,
+      "count": 7773,
       "file": "2026.json"
     }
   ],
-  "totalCount": 16457
+  "totalCount": 16409
 }
