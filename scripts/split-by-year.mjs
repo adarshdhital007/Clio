@@ -46,13 +46,18 @@ try {
   // Create years directory
   mkdirSync(yearsDir, { recursive: true });
   
-  // Write each year file
+  // Write each year file (sorted newest first within each year)
   for (const year of years) {
     const yearEntries = byYear.get(year);
+    
+    // Sort entries newest first
+    const sortedYearEntries = Object.entries(yearEntries)
+      .sort((a, b) => b[1].lastPlayed - a[1].lastPlayed);
+    
     const yearData = {
       version: store.version || 1,
       year: parseInt(year),
-      entries: yearEntries,
+      entries: Object.fromEntries(sortedYearEntries),
     };
     
     const yearPath = path.join(yearsDir, `${year}.json`);
