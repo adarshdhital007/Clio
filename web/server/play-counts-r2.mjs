@@ -103,9 +103,7 @@ export async function syncPlayCountsToR2(dataDir, { force = false } = {}) {
   }
 
   const { bucket, key } = r2Config();
-  // Entries are per track per day, so the public count is unique tracks.
-  const trackCount = new Set(Object.values(store.entries).map((entry) => entry.trackId)).size;
-  const countBody = JSON.stringify({ count: trackCount });
+  const countBody = JSON.stringify({ count: entryCount });
   
   await Promise.all([
     r2Client().send(

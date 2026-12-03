@@ -75,26 +75,6 @@ function writeStoreFiles(store, jsonPath, txtPath) {
   fs.writeFileSync(txtPath, renderTextFile(sorted), 'utf8');
 }
 
-const TZ = 'Asia/Kathmandu';
-
-function kathmanduDayKey(ms) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(ms);
-}
-
-function latestEntryFor(store, trackId) {
-  let latest;
-  for (const entry of Object.values(store.entries)) {
-    if (entry.trackId === trackId && (!latest || entry.lastPlayed > latest.lastPlayed)) latest = entry;
-  }
-  return latest;
-}
-
-/** One entry per track per Kathmandu day. `plays` is that day's count. */
 /**
  * @param {string} dataDir
  * @param {{ trackId: string, title: string, artists: string, imageUrl?: string }} payload
@@ -112,29 +92,20 @@ export function incrementPlayCount(dataDir, payload) {
   }
 
   const store = loadStore(jsonPath);
-  const now = Date.now();
-  const today = kathmanduDayKey(now);
-  const dayKeyed = `${trackId}@${today}`;
-
-  // Older entries are keyed by bare trackId. Reuse one only if it was last played today.
-  const legacy = store.entries[trackId];
-  const legacyIsToday = legacy && kathmanduDayKey(legacy.lastPlayed) === today;
-  const key = store.entries[dayKeyed] || !legacyIsToday ? dayKeyed : trackId;
+  const key = trackId;
   const existing = store.entries[key];
-
-  const known = existing || legacy || latestEntryFor(store, trackId);
 
   // Prefer incoming artwork so migrated/old URLs get replaced on next play.
   const resolvedImageUrl =
-    imageUrl || (typeof known?.imageUrl === 'string' ? known.imageUrl : null);
+    imageUrl || (typeof existing?.imageUrl === 'string' ? existing.imageUrl : null);
 
   const nextPlays = (existing?.plays || 0) + 1;
   store.entries[key] = {
     trackId,
-    title: known?.title || title,
-    artists: known?.artists || artists,
+    title: existing?.title || title,
+    artists: existing?.artists || artists,
     plays: nextPlays,
-    lastPlayed: now,
+    lastPlayed: Date.now(),
     ...(resolvedImageUrl ? { imageUrl: resolvedImageUrl } : {}),
   };
 
