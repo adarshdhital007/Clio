@@ -37,9 +37,16 @@ function kathmanduDayStart(dateStr) {
 
 function getAllDaysInYear(year) {
   const start = kathmanduDayStart(`${year}-01-01`);
-  const end = kathmanduDayStart(`${year + 1}-01-01`);
-  const days = [];
+  let end = kathmanduDayStart(`${year + 1}-01-01`);
   
+  // For current year, only go up to today
+  const now = Date.now();
+  const currentYear = new Date(now).getFullYear();
+  if (year === currentYear) {
+    end = Math.min(end, now);
+  }
+  
+  const days = [];
   let current = start;
   while (current < end) {
     days.push(current);
