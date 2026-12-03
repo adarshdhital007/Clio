@@ -249,10 +249,20 @@ function headerInfo(header: YTNodes.MusicResponsiveHeader | null | undefined): H
 
 export function mapAlbum(id: string, album: Pick<YTMusic.Album, 'header' | 'contents' | 'sections' | 'url'>): AlbumPage {
   const listId = album.url ? new URL(album.url).searchParams.get('list') : null;
+  const header = headerInfo(album.header as YTNodes.MusicResponsiveHeader | undefined);
+  // A track row is only a title and a length. The artist and cover belong to the album.
+  const tracks = album.contents
+    .map(mapTrack)
+    .filter((t): t is Track => !!t)
+    .map((track) => ({
+      ...track,
+      artists: track.artists.length ? track.artists : header.artists,
+      thumbnail: track.thumbnail ?? header.thumbnail,
+    }));
   return {
     id,
-    ...headerInfo(album.header as YTNodes.MusicResponsiveHeader | undefined),
-    tracks: album.contents.map(mapTrack).filter((t): t is Track => !!t),
+    ...header,
+    tracks,
     playlistId: listId,
     more: mapShelves(album.sections),
   };

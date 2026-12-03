@@ -69,6 +69,8 @@ describe('album', () => {
       expect(track.title).not.toBe('');
       expect(track.index).toBe(i + 1);
       expect(track.durationSec).toBeGreaterThan(0);
+      expect(track.artists).toEqual(album.artists);
+      expect(track.thumbnail).toBe(album.thumbnail);
     });
   });
 });
