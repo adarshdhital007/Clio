@@ -5,6 +5,7 @@ import path from 'path';
 import { loadStore, getStorePaths, renderTextFile, sortStoreEntries } from './play-counts-store.mjs';
 
 const OBJECT_KEY = 'listening-history.json';
+const COUNT_KEY = 'listening-count.json';
 const DEFAULT_BUCKET = 'music-store';
 const DEFAULT_ENDPOINT = 'https://4a3a73521243e566e0b9ba0135f51926.r2.cloudflarestorage.com';
 
@@ -101,15 +102,28 @@ export async function syncPlayCountsToR2(dataDir, { force = false } = {}) {
   }
 
   const { bucket, key } = r2Config();
-  await r2Client().send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: body,
-      ContentType: 'application/json; charset=utf-8',
-      CacheControl: 'no-cache, no-store, max-age=0',
-    }),
-  );
+  const countBody = JSON.stringify({ count: entryCount });
+  
+  await Promise.all([
+    r2Client().send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: body,
+        ContentType: 'application/json; charset=utf-8',
+        CacheControl: 'no-cache, no-store, max-age=0',
+      }),
+    ),
+    r2Client().send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: COUNT_KEY,
+        Body: countBody,
+        ContentType: 'application/json; charset=utf-8',
+        CacheControl: 'no-cache, no-store, max-age=0',
+      }),
+    ),
+  ]);
 
   lastUploadedHash = bodyHash;
   return { url: objectUrl() };
