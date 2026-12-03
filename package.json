@@ -8,7 +8,11 @@
     "build": "cd web && pnpm build",
     "test": "cd web && pnpm test",
     "typecheck": "cd web && pnpm typecheck",
-    "post-history": "node scripts/post-listening-history.mjs",
+    "post-history": "node scripts/split-by-year.mjs && node scripts/post-listening-history.mjs",
+    "pull-history": "node scripts/pull-listening-history.mjs",
+    "split-years": "node scripts/split-by-year.mjs",
+    "pull-history": "node scripts/pull-listening-history.mjs",
+    "pull-history": "node scripts/pull-listening-history.mjs",
     "stats": "node scripts/listening-stats.mjs",
     "today": "node scripts/listening-stats.mjs today"
   },

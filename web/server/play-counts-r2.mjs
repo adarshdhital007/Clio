@@ -2,6 +2,7 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { loadStore, getStorePaths, renderTextFile, sortStoreEntries } from './play-counts-store.mjs';
 
 const OBJECT_KEY = 'listening-history.json';
@@ -104,7 +105,7 @@ export async function syncPlayCountsToR2(dataDir, { force = false } = {}) {
   const { bucket, key } = r2Config();
   const countBody = JSON.stringify({ count: entryCount });
   
-  await Promise.all([
+  const uploads = [
     r2Client().send(
       new PutObjectCommand({
         Bucket: bucket,
@@ -123,7 +124,30 @@ export async function syncPlayCountsToR2(dataDir, { force = false } = {}) {
         CacheControl: 'no-cache, no-store, max-age=0',
       }),
     ),
-  ]);
+  ];
+
+  // Upload yearly split files
+  const yearsDir = path.join(dataDir, 'years');
+  if (fs.existsSync(yearsDir)) {
+    const files = fs.readdirSync(yearsDir).filter(f => f.endsWith('.json'));
+    for (const file of files) {
+      const filePath = path.join(yearsDir, file);
+      const fileBody = fs.readFileSync(filePath, 'utf8');
+      uploads.push(
+        r2Client().send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: `years/${file}`,
+            Body: fileBody,
+            ContentType: 'application/json; charset=utf-8',
+            CacheControl: 'no-cache, no-store, max-age=0',
+          }),
+        ),
+      );
+    }
+  }
+
+  await Promise.all(uploads);
 
   lastUploadedHash = bodyHash;
   return { url: objectUrl() };
