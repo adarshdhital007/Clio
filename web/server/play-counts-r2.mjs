@@ -48,29 +48,6 @@ function isMissingObject(error) {
   return name === 'NoSuchKey' || name === 'NotFound';
 }
 
-const TZ = 'Asia/Kathmandu';
-
-function kathmanduYear(ms) {
-  return parseInt(new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ,
-    year: 'numeric',
-  }).format(ms));
-}
-
-function splitIntoYears(store) {
-  const years = {};
-  
-  for (const [key, entry] of Object.entries(store.entries || {})) {
-    const year = kathmanduYear(entry.lastPlayed);
-    if (!years[year]) {
-      years[year] = [];
-    }
-    years[year].push([key, entry]);
-  }
-  
-  return years;
-}
-
 /**
  * Pulls listening-history.json from R2 into dataDir before an increment on
  * serverless (ephemeral disk). No-op when credentials are missing or the
@@ -128,11 +105,7 @@ export async function syncPlayCountsToR2(dataDir, { force = false } = {}) {
   const { bucket, key } = r2Config();
   const countBody = JSON.stringify({ count: entryCount });
   
-  // Split into years automatically
-  const yearsSplit = splitIntoYears(store);
-  const availableYears = Object.keys(yearsSplit).map(Number).sort((a, b) => a - b);
-  
-  const uploads = [
+  await Promise.all([
     r2Client().send(
       new PutObjectCommand({
         Bucket: bucket,
@@ -151,55 +124,7 @@ export async function syncPlayCountsToR2(dataDir, { force = false } = {}) {
         CacheControl: 'no-cache, no-store, max-age=0',
       }),
     ),
-  ];
-
-  // Upload yearly files (auto-generated from main file)
-  for (const [year, entries] of Object.entries(yearsSplit)) {
-    const sortedYearEntries = entries.sort((a, b) => b[1].lastPlayed - a[1].lastPlayed);
-    const yearEntries = {};
-    for (const [key, entry] of sortedYearEntries) {
-      yearEntries[key] = entry;
-    }
-    
-    const yearData = {
-      version: 1,
-      year: parseInt(year),
-      entries: yearEntries,
-    };
-    
-    uploads.push(
-      r2Client().send(
-        new PutObjectCommand({
-          Bucket: bucket,
-          Key: `years/${year}.json`,
-          Body: JSON.stringify(yearData),
-          ContentType: 'application/json; charset=utf-8',
-          CacheControl: 'no-cache, no-store, max-age=0',
-        }),
-      ),
-    );
-  }
-  
-  // Upload index file with available years
-  const indexData = {
-    version: 1,
-    years: availableYears,
-    totalCount: entryCount,
-  };
-  
-  uploads.push(
-    r2Client().send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: 'years/index.json',
-        Body: JSON.stringify(indexData),
-        ContentType: 'application/json; charset=utf-8',
-        CacheControl: 'no-cache, no-store, max-age=0',
-      }),
-    ),
-  );
-
-  await Promise.all(uploads);
+  ]);
 
   lastUploadedHash = bodyHash;
   return { url: objectUrl() };
