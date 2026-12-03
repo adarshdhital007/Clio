@@ -2,45 +2,15 @@
   "version": 1,
   "years": [
     {
-      "year": 2019,
-      "count": 909,
-      "file": "2019.json"
-    },
-    {
-      "year": 2020,
-      "count": 1279,
-      "file": "2020.json"
-    },
-    {
-      "year": 2021,
-      "count": 1080,
-      "file": "2021.json"
-    },
-    {
-      "year": 2022,
-      "count": 1170,
-      "file": "2022.json"
-    },
-    {
-      "year": 2023,
-      "count": 1260,
-      "file": "2023.json"
-    },
-    {
-      "year": 2024,
-      "count": 1438,
-      "file": "2024.json"
-    },
-    {
       "year": 2025,
-      "count": 1500,
+      "count": 64,
       "file": "2025.json"
     },
     {
       "year": 2026,
-      "count": 7773,
+      "count": 543,
       "file": "2026.json"
     }
   ],
-  "totalCount": 16409
+  "totalCount": 607
 }
