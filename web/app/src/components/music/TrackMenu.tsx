@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ListEnd, ListPlus, ListStart, MoreHorizontal, Moon, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Gauge, ListEnd, ListPlus, ListStart, MoreHorizontal, Moon, Star } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator, type MenuPlacement } from '@/components/Menu';
 import {
@@ -9,6 +9,11 @@ import {
   useSignedIn,
 } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
+import {
+  PLAYBACK_SPEED_OPTIONS,
+  playbackSpeedLabel,
+  usePlaybackSpeed,
+} from '@/playback/playbackSpeed';
 import {
   formatSleepRemaining,
   SLEEP_TIMER_OPTIONS,
@@ -170,6 +175,51 @@ function SleepTimerItem({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+function PlaybackSpeedChoices({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
+  const speed = usePlaybackSpeed((s) => s.speed);
+  const setSpeed = usePlaybackSpeed((s) => s.setSpeed);
+  return (
+    <>
+      <MenuItem icon={<ChevronLeft size={14} />} onSelect={onBack}>
+        Back
+      </MenuItem>
+      <MenuSeparator />
+      <MenuHeader>Playback Speed</MenuHeader>
+      {PLAYBACK_SPEED_OPTIONS.map((option) => (
+        <MenuItem
+          key={option.value}
+          checked={speed === option.value}
+          onSelect={() => {
+            setSpeed(option.value);
+            onDone();
+          }}
+        >
+          {option.label}
+        </MenuItem>
+      ))}
+    </>
+  );
+}
+
+function PlaybackSpeedItem({ onOpen }: { onOpen: () => void }) {
+  const speed = usePlaybackSpeed((s) => s.speed);
+  const detail = speed === 1 ? null : playbackSpeedLabel(speed);
+  return (
+    <MenuItem
+      icon={<Gauge size={15} />}
+      trailing={
+        <span className="inline-flex items-center gap-1">
+          {detail}
+          <ChevronRight size={14} />
+        </span>
+      }
+      onSelect={onOpen}
+    >
+      Playback Speed
+    </MenuItem>
+  );
+}
+
 function TrackMenuItems({
   track,
   onClose,
@@ -179,13 +229,16 @@ function TrackMenuItems({
   onClose: () => void;
   sleepTimer?: boolean;
 }) {
-  const [view, setView] = useState<'main' | 'playlists' | 'sleep'>('main');
+  const [view, setView] = useState<'main' | 'playlists' | 'sleep' | 'speed'>('main');
   const signedIn = useSignedIn();
   if (view === 'playlists') {
     return <PlaylistChoices videoId={track.videoId} onDone={onClose} onBack={() => setView('main')} />;
   }
   if (view === 'sleep') {
     return <SleepTimerChoices onDone={onClose} onBack={() => setView('main')} />;
+  }
+  if (view === 'speed') {
+    return <PlaybackSpeedChoices onDone={onClose} onBack={() => setView('main')} />;
   }
   const { playNext, addToQueue } = usePlayer.getState();
   return (
@@ -196,12 +249,9 @@ function TrackMenuItems({
       <MenuItem icon={<ListEnd size={15} />} onSelect={() => (onClose(), addToQueue([track]))}>
         Add to Queue
       </MenuItem>
-      {sleepTimer && (
-        <>
-          <MenuSeparator />
-          <SleepTimerItem onOpen={() => setView('sleep')} />
-        </>
-      )}
+      <MenuSeparator />
+      <PlaybackSpeedItem onOpen={() => setView('speed')} />
+      {sleepTimer && <SleepTimerItem onOpen={() => setView('sleep')} />}
       {signedIn && <AccountItems track={track} onClose={onClose} onPlaylists={() => setView('playlists')} />}
     </>
   );
@@ -256,8 +306,9 @@ export function TrackMenu({
         data-open={open !== null || undefined}
         onClick={(event) => {
           event.stopPropagation();
+          const anchor = event.currentTarget;
           setOpen((current) =>
-            current && !current.point && current.anchor === event.currentTarget ? null : { anchor: event.currentTarget },
+            current && !current.point && current.anchor === anchor ? null : { anchor },
           );
         }}
         onDoubleClick={(event) => event.stopPropagation()}

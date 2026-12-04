@@ -9,6 +9,7 @@
 // the worklet did sample-accurately, a phase-lock servo does here: while a
 // transition is in flight the element is held on its timeline by nudging its
 // pitch-preserving playbackRate, or by a seek when it is far off.
+import { userSpeedMultiplier } from '@/playback/playbackSpeed';
 import { ThreeBandEQ } from './eq';
 import { Timeline } from './timeline';
 
@@ -176,7 +177,7 @@ export class Deck {
     this.locked = false;
     this.leader = null;
     const rate = this.timeline.rateAt(this.ctx.currentTime) || 1;
-    if (this.pending.length === 0) this.audio.playbackRate = rate;
+    if (this.pending.length === 0) this.audio.playbackRate = rate * userSpeedMultiplier();
   }
 
   /** Drop everything scheduled: automation, pending changes, the servo. */
@@ -190,7 +191,7 @@ export class Deck {
     this.gain.gain.setValueAtTime(1, now);
     this.eq.reset();
     this.resetSweep();
-    this.audio.playbackRate = 1;
+    this.audio.playbackRate = userSpeedMultiplier();
   }
 
   /** Opens the filter mix's filters again. */
@@ -251,7 +252,7 @@ export class Deck {
       if (!audio.paused) audio.pause();
       return;
     }
-    audio.playbackRate = change.rate;
+    audio.playbackRate = change.rate * userSpeedMultiplier();
     if (audio.paused) {
       const target = Math.max(0, change.input + Math.max(0, now + this.latencySec - change.output) * change.rate);
       if (Math.abs(audio.currentTime - target) > 0.02) audio.currentTime = target;
@@ -300,7 +301,7 @@ export class Deck {
     // be pulled harder: nobody hears a 10% nudge at -20 dB.
     const limit = this.gain.gain.value < 0.3 ? MAX_QUIET_NUDGE : MAX_NUDGE;
     const nudge = Math.abs(smoothed) < DEADBAND_SEC ? 0 : Math.max(-limit, Math.min(limit, -smoothed * SERVO_GAIN * (limit / MAX_NUDGE)));
-    const want = rate * (1 + nudge);
+    const want = rate * (1 + nudge) * userSpeedMultiplier();
     if (Math.abs(audio.playbackRate - want) > 0.0015) audio.playbackRate = want;
   }
 

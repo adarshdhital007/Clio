@@ -21,6 +21,7 @@ import {
   type QueueSource,
 } from '@/playback/queue/timeline';
 import { armPlayCount, flushPlayCount, recordPlayCount } from '@/listening/recordPlayCount';
+import { registerPlaybackSpeedHandler, userSpeedMultiplier } from '@/playback/playbackSpeed';
 import { consumeEndOfTrackSleepTimer } from '@/playback/sleepTimer';
 import { trackLog } from '@/playback/trackLog';
 import type { LoadedTrack, StreamStats, YouTubeEngine } from '@/playback/youtube/engine';
@@ -208,11 +209,21 @@ function getDecks(): Promise<Deck[]> {
       return deck;
     });
     applyVolumes();
+    registerPlaybackSpeedHandler(applyUserPlaybackSpeed);
+    applyUserPlaybackSpeed();
     // For browser-driven tests: the elements aren't in the DOM.
     if (import.meta.env.DEV) Object.defineProperty(window, '__bcAudio', { get: getAudio, configurable: true });
     return decks;
   })();
   return decksPromise;
+}
+
+function applyUserPlaybackSpeed() {
+  const speed = userSpeedMultiplier();
+  for (const deck of decks ?? []) {
+    deck.audio.defaultPlaybackRate = speed;
+    deck.audio.playbackRate = speed;
+  }
 }
 
 function applyVolumes() {
@@ -669,6 +680,7 @@ async function startAt(at: number, { startSec = 0, auto = false, autoplay = true
     const track = await deck.engine.load(entry.track.videoId, { startSec, autoplay });
     if (token !== loadToken) return;
     applyTrack(track, entry.track);
+    applyUserPlaybackSpeed();
     if (!autoplay) usePlayer.setState({ status: 'paused' });
     afterTrackStarted();
     syncAutomix();
@@ -899,6 +911,7 @@ function maybeCrossfade() {
       active = 1 - active;
       usePlayer.setState((s) => ({ queue: plan.queue, index: plan.index, deck: s.deck + 1, status: 'playing' }));
       applyTrack(track, entry.track);
+      applyUserPlaybackSpeed();
       recordPlayCount(entry.track);
       afterTrackStarted();
 
