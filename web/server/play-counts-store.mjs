@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { migrateStoreToV2 } from './play-counts-migrate.mjs';
 
 const JSON_FILENAME = 'listening-history.json';
 const TXT_FILENAME = 'listening-history.txt';
@@ -18,19 +19,28 @@ export function getStorePaths(dataDir) {
 }
 
 function emptyStore() {
-  return { version: 1, entries: {} };
+  return { version: 2, entries: {} };
 }
 
-/** Oldest lastPlayed first so JSON order stays stable across writes. */
+/** Latest timestamp from history array. */
+function getLatestTimestamp(entry) {
+  if (!entry?.history || !Array.isArray(entry.history) || entry.history.length === 0) {
+    return entry?.lastPlayed || 0;
+  }
+  return Math.max(...entry.history);
+}
+
+/** Oldest play first so JSON order stays stable across writes. */
 export function sortStoreEntries(store) {
-  const entries = store?.entries && typeof store.entries === 'object' ? store.entries : {};
+  const migrated = migrateStoreToV2(store);
+  const entries = migrated?.entries && typeof migrated.entries === 'object' ? migrated.entries : {};
   const sorted = Object.entries(entries).sort((a, b) => {
-    const da = (a[1]?.lastPlayed || 0) - (b[1]?.lastPlayed || 0);
+    const da = getLatestTimestamp(a[1]) - getLatestTimestamp(b[1]);
     if (da !== 0) return da;
     return String(a[0]).localeCompare(String(b[0]));
   });
   return {
-    version: typeof store?.version === 'number' ? store.version : 1,
+    version: 2,
     entries: Object.fromEntries(sorted),
   };
 }
@@ -45,16 +55,16 @@ export function loadStore(jsonPath) {
     if (!parsed || typeof parsed !== 'object' || !parsed.entries) {
       return emptyStore();
     }
-    return parsed;
+    return migrateStoreToV2(parsed);
   } catch {
     return emptyStore();
   }
 }
 
-function formatDisplayLine(title, artists, plays) {
+function formatDisplayLine(title, artists, history) {
   const safeTitle = String(title || 'Unknown Title').trim();
   const safeArtists = String(artists || 'Unknown Artist').trim();
-  const count = Number.isFinite(plays) ? plays : 0;
+  const count = Array.isArray(history) ? history.length : 0;
   const playLabel = count === 1 ? 'play' : 'plays';
   return `${safeTitle} (${safeArtists}) - ${count} ${playLabel}`;
 }
@@ -62,7 +72,7 @@ function formatDisplayLine(title, artists, plays) {
 export function renderTextFile(store) {
   const sorted = sortStoreEntries(store);
   const lines = Object.values(sorted.entries).map((entry) =>
-    formatDisplayLine(entry.title, entry.artists, entry.plays),
+    formatDisplayLine(entry.title, entry.artists, entry.history),
   );
 
   return lines.length ? `${lines.join('\n\n')}\n` : '';
@@ -99,21 +109,23 @@ export function incrementPlayCount(dataDir, payload) {
   const resolvedImageUrl =
     imageUrl || (typeof existing?.imageUrl === 'string' ? existing.imageUrl : null);
 
-  const nextPlays = (existing?.plays || 0) + 1;
+  const now = Date.now();
+  const history = Array.isArray(existing?.history) ? [...existing.history, now] : [now];
+
   store.entries[key] = {
     trackId,
     title: existing?.title || title,
     artists: existing?.artists || artists,
-    plays: nextPlays,
-    lastPlayed: Date.now(),
+    history,
     ...(resolvedImageUrl ? { imageUrl: resolvedImageUrl } : {}),
   };
 
   writeStoreFiles(store, jsonPath, txtPath);
 
+  const plays = history.length;
   return {
-    plays: nextPlays,
-    line: formatDisplayLine(store.entries[key].title, store.entries[key].artists, nextPlays),
+    plays,
+    line: formatDisplayLine(store.entries[key].title, store.entries[key].artists, history),
   };
 }
 

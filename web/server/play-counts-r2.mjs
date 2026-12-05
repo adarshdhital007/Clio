@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { loadStore, getStorePaths, renderTextFile, sortStoreEntries } from './play-counts-store.mjs';
+import { migrateStoreToV2 } from './play-counts-migrate.mjs';
 
 const OBJECT_KEY = 'listening-history.json';
 const COUNT_KEY = 'listening-count.json';
@@ -68,7 +69,9 @@ export async function hydrateStoreFromR2(dataDir) {
     if (!text) return { hydrated: false, reason: 'empty' };
     fs.mkdirSync(dir, { recursive: true });
     try {
-      const store = sortStoreEntries(JSON.parse(text));
+      const parsed = JSON.parse(text);
+      const migrated = migrateStoreToV2(parsed);
+      const store = sortStoreEntries(migrated);
       fs.writeFileSync(jsonPath, JSON.stringify(store, null, 2), 'utf8');
       fs.writeFileSync(txtPath, renderTextFile(store), 'utf8');
     } catch {
