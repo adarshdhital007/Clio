@@ -3,8 +3,14 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { loadStore, getStorePaths, renderTextFile, sortStoreEntries } from './play-counts-store.mjs';
-import { migrateStoreToV2 } from './play-counts-migrate.mjs';
+import {
+  loadStore,
+  getStorePaths,
+  renderTextFile,
+  sortStoreEntries,
+  toListeningApiPayload,
+} from './play-counts-store.mjs';
+import { migrateStore } from './play-counts-migrate.mjs';
 
 const OBJECT_KEY = 'listening-history.json';
 const COUNT_KEY = 'listening-count.json';
@@ -70,7 +76,7 @@ export async function hydrateStoreFromR2(dataDir) {
     fs.mkdirSync(dir, { recursive: true });
     try {
       const parsed = JSON.parse(text);
-      const migrated = migrateStoreToV2(parsed);
+      const migrated = migrateStore(parsed);
       const store = sortStoreEntries(migrated);
       fs.writeFileSync(jsonPath, JSON.stringify(store, null, 2), 'utf8');
       fs.writeFileSync(txtPath, renderTextFile(store), 'utf8');
@@ -99,7 +105,7 @@ export async function syncPlayCountsToR2(dataDir, { force = false } = {}) {
     return { skipped: true, reason: 'empty' };
   }
 
-  const body = JSON.stringify(store);
+  const body = JSON.stringify(toListeningApiPayload(store));
   const bodyHash = hashBody(body);
   if (!force && bodyHash === lastUploadedHash) {
     return { skipped: true, reason: 'unchanged' };

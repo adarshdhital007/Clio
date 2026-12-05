@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { migrateStoreToV2 } from './play-counts-migrate.mjs';
+import { entryStorageKey, hasArtworkUrl, listeningDayKey } from './play-counts-day.mjs';
+import { migrateStore } from './play-counts-migrate.mjs';
 
 const JSON_FILENAME = 'listening-history.json';
 const TXT_FILENAME = 'listening-history.txt';
@@ -19,20 +20,18 @@ export function getStorePaths(dataDir) {
 }
 
 function emptyStore() {
-  return { version: 2, entries: {} };
+  return { version: 3, entries: {} };
 }
 
-/** Latest timestamp from history array. */
 function getLatestTimestamp(entry) {
   if (!entry?.history || !Array.isArray(entry.history) || entry.history.length === 0) {
-    return entry?.lastPlayed || 0;
+    return 0;
   }
   return Math.max(...entry.history);
 }
 
-/** Oldest play first so JSON order stays stable across writes. */
 export function sortStoreEntries(store) {
-  const migrated = migrateStoreToV2(store);
+  const migrated = migrateStore(store);
   const entries = migrated?.entries && typeof migrated.entries === 'object' ? migrated.entries : {};
   const sorted = Object.entries(entries).sort((a, b) => {
     const da = getLatestTimestamp(a[1]) - getLatestTimestamp(b[1]);
@@ -40,7 +39,7 @@ export function sortStoreEntries(store) {
     return String(a[0]).localeCompare(String(b[0]));
   });
   return {
-    version: 2,
+    version: 3,
     entries: Object.fromEntries(sorted),
   };
 }
@@ -55,24 +54,25 @@ export function loadStore(jsonPath) {
     if (!parsed || typeof parsed !== 'object' || !parsed.entries) {
       return emptyStore();
     }
-    return migrateStoreToV2(parsed);
+    return migrateStore(parsed);
   } catch {
     return emptyStore();
   }
 }
 
-function formatDisplayLine(title, artists, history) {
+function formatDisplayLine(title, artists, history, day) {
   const safeTitle = String(title || 'Unknown Title').trim();
   const safeArtists = String(artists || 'Unknown Artist').trim();
   const count = Array.isArray(history) ? history.length : 0;
   const playLabel = count === 1 ? 'play' : 'plays';
-  return `${safeTitle} (${safeArtists}) - ${count} ${playLabel}`;
+  const daySuffix = day ? ` [${day}]` : '';
+  return `${safeTitle} (${safeArtists}) - ${count} ${playLabel}${daySuffix}`;
 }
 
 export function renderTextFile(store) {
   const sorted = sortStoreEntries(store);
   const lines = Object.values(sorted.entries).map((entry) =>
-    formatDisplayLine(entry.title, entry.artists, entry.history),
+    formatDisplayLine(entry.title, entry.artists, entry.history, entry.day),
   );
 
   return lines.length ? `${lines.join('\n\n')}\n` : '';
@@ -102,22 +102,26 @@ export function incrementPlayCount(dataDir, payload) {
   }
 
   const store = loadStore(jsonPath);
-  const key = trackId;
+  const now = Date.now();
+  const day = listeningDayKey(now);
+  const key = entryStorageKey(trackId, day);
   const existing = store.entries[key];
 
-  // Prefer incoming artwork so migrated/old URLs get replaced on next play.
   const resolvedImageUrl =
-    imageUrl || (typeof existing?.imageUrl === 'string' ? existing.imageUrl : null);
+    imageUrl || (typeof existing?.imageUrl === 'string' ? existing.imageUrl.trim() : '');
+  if (!hasArtworkUrl(resolvedImageUrl)) {
+    throw new Error('imageUrl is required');
+  }
 
-  const now = Date.now();
   const history = Array.isArray(existing?.history) ? [...existing.history, now] : [now];
 
   store.entries[key] = {
     trackId,
+    day,
     title: existing?.title || title,
     artists: existing?.artists || artists,
     history,
-    ...(resolvedImageUrl ? { imageUrl: resolvedImageUrl } : {}),
+    imageUrl: resolvedImageUrl,
   };
 
   writeStoreFiles(store, jsonPath, txtPath);
@@ -125,7 +129,8 @@ export function incrementPlayCount(dataDir, payload) {
   const plays = history.length;
   return {
     plays,
-    line: formatDisplayLine(store.entries[key].title, store.entries[key].artists, history),
+    day,
+    line: formatDisplayLine(store.entries[key].title, store.entries[key].artists, history, day),
   };
 }
 
@@ -141,4 +146,13 @@ export function readJsonExport(dataDir) {
   const { jsonPath } = getStorePaths(dataDir);
   const store = sortStoreEntries(loadStore(jsonPath));
   return JSON.stringify(store, null, 2);
+}
+
+/** Public JSON for R2 and portfolio API (`entries` array, newest play first). */
+export function toListeningApiPayload(store) {
+  const sorted = sortStoreEntries(store);
+  return {
+    version: 3,
+    entries: Object.values(sorted.entries),
+  };
 }
